@@ -2,6 +2,7 @@ import secrets
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,6 +16,11 @@ class Settings(BaseSettings):
     app_secret: str = ""
     # Empty means "start the embedded Postgres" (development only).
     database_url: str = ""
+    # Alternative to DATABASE_URL, for platforms that hand over the password on its own (RDS).
+    db_host: str = ""
+    db_name: str = "app"
+    db_user: str = "app"
+    db_password: str = ""
     run_worker: bool = True
     seed_demo: bool = True
 
@@ -50,6 +56,9 @@ class Settings(BaseSettings):
 @lru_cache
 def settings() -> Settings:
     s = Settings()
+    if s.db_host and not s.database_url:
+        s.database_url = (f"postgresql://{quote(s.db_user)}:{quote(s.db_password, safe='')}@{s.db_host}:5432/"
+                          f"{s.db_name}?sslmode=require")
     if s.production:
         if len(s.app_secret) < 32:
             raise RuntimeError("APP_SECRET must be at least 32 characters in production")

@@ -1,0 +1,25 @@
+# Architecture
+
+## Steps
+
+| Step | Code | Can a model affect it? |
+|---|---|---|
+| Read | `extraction.py` | Yes. Key values are then looked up in the PDF's own text, and any that are missing become findings. Scans have no text to check against, so they always go to a person. |
+| Match | `matching.py` | No. Pure functions on `Decimal`. |
+| Explain | `investigate.py` | Yes, but only text for the reviewer. Citations must be clauses the agent retrieved in that run. |
+| Wait | `workflow.py` | No. LangGraph `interrupt`, saved in Postgres. |
+| Settle | `workflow.py` | No. Re-loads the records and matches again under a lock. |
+
+## Decisions
+
+**The matcher runs again before anything is settled.** An invoice can wait for days while other invoices bill the same receipt. Clearing and approving both take a lock, reload the records and match again. If a new problem appears, the reviewer is shown it instead of approving blind.
+
+**Search is the simplest version that worked.** Four methods were compared on a dev and a held-out set. Hybrid search and reranking added latency without better results on 56 short clauses. That may change with longer documents or searches for exact codes, and the comparison is there to be run again.
+
+**One provider's failure ends that provider's attempt.** The second provider starts from the beginning instead of continuing a half-finished conversation, because reasoning and tool history do not carry over. If both fail, reading falls back to the fixed rules, explaining falls back to a template, and otherwise a person takes over.
+
+**The embedded database is for development only.** `DATABASE_URL` or `DB_HOST` selects a real one, and production refuses to start without it.
+
+## Growing it
+
+Workers can be added freely: they share the queue safely. The first limit is likely to be model rate limits, then the 10-connection pool in each process.

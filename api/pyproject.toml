@@ -21,6 +21,9 @@ dependencies = [
   "langfuse",
 ]
 
+[project.optional-dependencies]
+aws = ["boto3"]
+
 [dependency-groups]
 dev = [
     "pytest",

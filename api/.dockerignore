@@ -1,0 +1,7 @@
+.venv
+.devdb
+.files
+.models
+.env
+__pycache__
+tests

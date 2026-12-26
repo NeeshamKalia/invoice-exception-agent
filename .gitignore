@@ -13,3 +13,5 @@ node_modules/
 .pytest_cache/
 next-env.d.ts
 *.tsbuildinfo
+web/AGENTS.md
+web/CLAUDE.md
