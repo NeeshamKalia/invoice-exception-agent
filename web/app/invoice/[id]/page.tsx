@@ -15,6 +15,7 @@ const SUGGESTION: Record<Report["suggestion"], string> = {
 const ACTION: Record<string, string> = {
   uploaded: "uploaded the file", sent_for_review: "sent it for review", cleared: "cleared it, every check passed",
   approved: "approved it", rejected: "rejected it", processing_failed: "could not process it", retried: "tried again",
+  records_changed: "found that our records had changed, and checked it again",
 };
 const TOOL: Record<string, string> = {
   get_order_and_receipts: "Looked up the order and receipts", get_supplier_invoices: "Looked up earlier invoices",

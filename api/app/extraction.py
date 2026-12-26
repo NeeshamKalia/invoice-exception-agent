@@ -4,12 +4,10 @@ handles text PDFs. Either way the key values must be found in the PDF's own text
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from io import BytesIO
 
 from pydantic import BaseModel
-from pypdf import PdfReader
 
-from . import llm
+from . import llm, pdftext
 from .matching import norm_number
 from .models import Finding, Invoice, Line
 from .safety import suspicious
@@ -64,7 +62,7 @@ def number(value: str | None, default: str | None = None) -> Decimal:
 
 
 def parse_date(value: str | None) -> date | None:
-    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y"):
+    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d %b %Y", "%d %B %Y"):
         try:
             return datetime.strptime((value or "").strip(), fmt).date()
         except ValueError:
@@ -92,17 +90,10 @@ def to_invoice(d: Draft) -> Invoice:
 
 
 def pdf_text(pdf: bytes, max_pages: int) -> str:
-    try:
-        reader = PdfReader(BytesIO(pdf))
-        if reader.is_encrypted:
-            raise Unreadable("the PDF is password protected")
-        if len(reader.pages) > max_pages:
-            raise Unreadable(f"the PDF has more than {max_pages} pages")
-        return "\n".join(p.extract_text(extraction_mode="layout") for p in reader.pages)
-    except Unreadable:
-        raise
-    except Exception as e:
-        raise Unreadable("the PDF could not be opened") from e
+    result = pdftext.read(pdf, max_pages)
+    if "error" in result:
+        raise Unreadable(result["error"])
+    return result["text"]
 
 
 # Rules reader --------------------------------------------------------------------------------
@@ -129,7 +120,8 @@ def read_with_rules(text: str) -> Draft:
     got: dict = dict.fromkeys(Draft.model_fields)
     got["vendor_name"], got["lines"] = rows[0].strip(), []
     for key, label in LABELS.items():
-        m = re.search(rf"{label}\s*:[ \t]*(\S+)", text, re.I)
+        value = r"(\S+(?: \S+)*)" if key == "invoice_date" else r"(\S+)"
+        m = re.search(rf"{label}\s*:[ \t]*{value}", text, re.I)
         got[key] = m[1] if m else None
     if got["po_number"] and not re.search(r"\d", got["po_number"]):
         got["po_number"] = None
@@ -162,18 +154,49 @@ def grounding(inv: Invoice, text: str) -> list[Finding]:
         return [Finding(code="NO_TEXT_LAYER", severity="review", title="Scanned document",
                         detail="The values were read from an image and could not be cross-checked. "
                                "Compare them with the document.")]
-    flat, digits = norm_number(text), text.replace(",", "")
-    checks = {"invoice number": (inv.invoice_number, norm_number(inv.invoice_number) in flat),
-              "total": (str(inv.total), f"{inv.total:.2f}" in digits)}
-    for label, value in {"supplier GSTIN": inv.vendor_gstin, "PO number": inv.po_number,
-                         "bank account": inv.bank_account}.items():
+    flat = norm_number(text)
+    printed = {Decimal(x) for x in re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d)", "", text))}
+    checks = {"invoice number": (inv.invoice_number, norm_number(inv.invoice_number) in flat)}
+    for label, value in {"supplier GSTIN": inv.vendor_gstin, "buyer GSTIN": inv.buyer_gstin,
+                         "PO number": inv.po_number, "bank account": inv.bank_account}.items():
         if value:
             checks[label] = (value, norm_number(value) in flat)
+    amounts = {"total": inv.total, "taxable value": inv.taxable, "CGST": inv.cgst, "SGST": inv.sgst, "IGST": inv.igst}
     for n, ln in enumerate(inv.lines, 1):
-        checks[f"line {n} rate"] = (str(ln.unit_price), f"{ln.unit_price:.2f}" in digits)
+        amounts |= {f"line {n} rate": ln.unit_price, f"line {n} quantity": ln.qty, f"line {n} amount": ln.amount,
+                    f"line {n} GST rate": ln.gst_rate}
+        if ln.hsn:
+            checks[f"line {n} HSN"] = (ln.hsn, ln.hsn in flat)
+    checks |= {k: (str(v), abs(v) in printed) for k, v in amounts.items() if v}
     return [Finding(code="NOT_ON_DOCUMENT", severity="block", title=f"Could not confirm the {label}",
                     detail="This value was read from the invoice but is not in the document's text.", actual=value)
             for label, (value, ok) in checks.items() if not ok]
+
+
+# Long numbers that are not bank accounts, by the word in front of them.
+NOT_ACCOUNT = re.compile(r"(?:phone|mobile|mob|tel|contact|e-?way|ack|irn|cin|vehicle|lr)\b[^\d\n]{0,20}$", re.I)
+
+
+def bank_details(text: str) -> tuple[list[str], list[str]]:
+    """Every account number and IFSC in the text, so one the reader missed is still compared."""
+    accounts = set()
+    for m in re.finditer(r"(?<![\w./-])\d(?:[ -]?\d){8,17}(?![\w/]|\.\d)", text):
+        digits, before = re.sub(r"\D", "", m[0]), text[max(0, m.start() - 40):m.start()]
+        labelled = re.search(r"(?:a/?c|acc(?:oun)?t)\b[^\d\n]{0,25}$", before, re.I)
+        mobile = len(digits) == 10 and digits[0] in "6789"
+        if labelled or not (mobile or NOT_ACCOUNT.search(before)):
+            accounts.add(digits)
+    return sorted(accounts), sorted(set(re.findall(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", text.upper())))
+
+
+def several_invoices(text: str) -> bool:
+    """One PDF must hold one invoice: anything after the first would never be checked."""
+    numbers = {norm_number(x) for x in re.findall(
+        r"\b(?:invoice|bill|inv)\s*(?:no|number|#)\.?\s*[:#-]?[ \t]*(\S*\d\S*)", text, re.I)}
+    gstins = set(re.findall(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b", text))
+    taxable = re.findall(rf"^\s*(?:total )?taxable (?:value|amount)\s+{MONEY}\s*$", text, re.I | re.M)
+    totals = re.findall(rf"^\s*(?:grand |invoice )?total\s+{MONEY}\s*$", text, re.I | re.M)
+    return len(numbers) > 1 or len(gstins) > 2 or len(taxable) > 1 or len(totals) > 1
 
 
 def extract(pdf: bytes, *, invoice_id: int | None = None, max_pages: int = 20) -> tuple[Invoice, list[Finding], str]:
@@ -191,7 +214,12 @@ def extract(pdf: bytes, *, invoice_id: int | None = None, max_pages: int = 20) -
     else:
         draft, engine = read_with_rules(text), "rules"
     inv = to_invoice(draft)
+    inv.printed_accounts, inv.printed_ifsc = bank_details(text)
     findings = grounding(inv, text)
+    if several_invoices(text):
+        findings.append(Finding(
+            code="SEVERAL_INVOICES", severity="block", title="This file seems to hold more than one invoice",
+            detail="Only the first one was read. Split the file and upload each invoice on its own."))
     hit = suspicious(text) or suspicious(draft.other_text or "") or suspicious(
         "\n".join(x.description for x in inv.lines))
     if hit:

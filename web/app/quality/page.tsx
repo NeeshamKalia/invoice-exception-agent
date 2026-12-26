@@ -33,7 +33,7 @@ export default function Quality() {
       {r && (
         <div className="prose">
           <p className="lead">
-            Of {r.pipeline.false_clears.of} test invoices with a known problem, {r.pipeline.false_clears.count === 0 ? "none were" : <mark>{r.pipeline.false_clears.count} were</mark>} cleared by mistake.
+            Of {r.pipeline.false_clears.of} readable test invoices with a known problem, {r.pipeline.false_clears.count === 0 ? "none were" : <mark>{r.pipeline.false_clears.count} were</mark>} cleared by mistake.
           </p>
           <p>
             With a sample this size the real rate could still be as high as {pct(r.pipeline.false_clears.upper_95)}.
@@ -51,11 +51,11 @@ export default function Quality() {
             ))}</tbody>
           </table></div>
           <h2>Finding the right clause</h2>
-          <p>How often the correct agreement or policy clause was in the top three. The simplest method did best, so it is the one in use.</p>
+          <p>How often the correct agreement or policy clause came back. The better methods are too close to separate on this few questions, so the simplest is in use: vector search, with a cut-off that returns nothing rather than a poor match.</p>
           <div className="scroll"><table className="ledger">
             <thead><tr><th>Method</th><th className="n">First result</th><th className="n">Top three</th></tr></thead>
             <tbody>{Object.entries(r.search.test).map(([k, v]) => (
-              <tr key={k}><td>{k[0]!.toUpperCase() + k.slice(1)}{k === "vector" && <small>In use</small>}</td><td className="n">{pct(v["hit@1"])}</td><td className="n">{pct(v["hit@3"])}</td></tr>
+              <tr key={k}><td>{k === "in use" ? <>Vector with cut-off<small>In use</small></> : k[0]!.toUpperCase() + k.slice(1)}</td><td className="n">{pct(v["hit@1"])}</td><td className="n">{pct(v["hit@3"])}</td></tr>
             ))}</tbody>
           </table></div>
           <p className="quiet">{Object.values(r.search.test)[0]?.n} questions. A difference of one question is about 4 points.</p>

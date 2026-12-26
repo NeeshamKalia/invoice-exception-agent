@@ -35,12 +35,17 @@ def norm_number(value: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", value.upper())
 
 
-def _tokens(s: str) -> str:
-    return " ".join(sorted(re.findall(r"[a-z0-9.]+", s.lower())))
+def words(s: str) -> list[str]:
+    """Sorted words with numbers split from letters, so "10mm" and "10 mm" are the same."""
+    return sorted(re.findall(r"\d+(?:\.\d+)?|[a-z]+", s.lower()))
+
+
+def sizes(s: str) -> list[str]:
+    return [w for w in words(s) if w[0].isdigit()]
 
 
 def similarity(a: str, b: str) -> float:
-    return SequenceMatcher(None, _tokens(a), _tokens(b)).ratio()
+    return SequenceMatcher(None, " ".join(words(a)), " ".join(words(b))).ratio()
 
 
 def pair_line(line: Line, po: PurchaseOrder, used: set[int]) -> int | None:
@@ -53,7 +58,7 @@ def pair_line(line: Line, po: PurchaseOrder, used: set[int]) -> int | None:
         (
             (similarity(line.description, p.description), i)
             for i, p in enumerate(po.lines)
-            if i not in used and (not line.hsn or line.hsn == p.hsn)
+            if i not in used and sizes(line.description) == sizes(p.description)
         ),
         reverse=True,
     )
@@ -90,14 +95,22 @@ def match(
             "The buyer GSTIN is missing or is not our registration.",
             expected=buyer_gstin, actual=inv.buyer_gstin)
 
+    if inv.invoice_date is None:
+        add("DATE_MISSING", "review", "Invoice date is missing or unclear",
+            "Without a date we cannot fully check for repeats. Read it from the document.")
     vendor = refs.vendor or refs.po_vendor
-    if vendor and inv.bank_account and (
-        inv.bank_account != vendor.bank_account or (inv.ifsc and inv.ifsc != vendor.ifsc)
-    ):
-        add("BANK_CHANGED", "block", "Bank details differ from our records",
-            "Call the supplier on a known number before changing any payment details.",
-            expected=f"account ending {vendor.bank_account[-4:]}",
-            actual=f"account ending {inv.bank_account[-4:]}", amount=inv.total)
+    if vendor:
+        accounts = {x for x in [inv.bank_account, *inv.printed_accounts] if x} - {vendor.bank_account}
+        codes = {x for x in [inv.ifsc, *inv.printed_ifsc] if x} - {vendor.ifsc}
+        if accounts or codes:
+            shown = f"account ending {min(accounts)[-4:]}" if accounts else f"IFSC {min(codes)}"
+            add("BANK_CHANGED", "block", "Bank details differ from our records",
+                "Call the supplier on a known number before changing any payment details.",
+                expected=f"account ending {vendor.bank_account[-4:]}" if accounts else f"IFSC {vendor.ifsc}",
+                actual=shown, amount=inv.total)
+        if not inv.bank_account or not inv.ifsc:
+            add("BANK_MISSING", "review", "Bank details could not be read in full",
+                "The account number or IFSC was not found, so it could not be compared with our records.")
 
     # Have we seen it before
     mine = norm_number(inv.invoice_number)
@@ -107,9 +120,11 @@ def match(
                 f"{past.invoice_number} from this supplier is already recorded ({past.status}).",
                 expected="new invoice number", actual=inv.invoice_number, amount=inv.total)
             break
-        if past.total == inv.total and past.invoice_date and past.invoice_date == inv.invoice_date:
+        if past.total == inv.total and (
+            past.invoice_date is None or inv.invoice_date is None or past.invoice_date == inv.invoice_date
+        ):
             add("DUPLICATE", "block", "Looks like an invoice already received",
-                f"{past.invoice_number} has the same supplier, date and total ({past.status}).",
+                f"{past.invoice_number} has the same supplier and total ({past.status}), and no different date.",
                 actual=inv.invoice_number, amount=inv.total)
             break
 
@@ -123,6 +138,10 @@ def match(
         add("PO_VENDOR", "block", "Purchase order belongs to another supplier",
             f"{po.number} was not issued to this supplier.",
             expected=refs.po_vendor.name if refs.po_vendor else None, actual=refs.vendor.name)
+
+    if po and po.unplaced:
+        add("EARLIER_UNMATCHED", "review", "An earlier invoice on this order has an unmatched item",
+            f"Check that {', '.join(po.unplaced[:3])} did not already bill these goods under another name.")
 
     used: set[int] = set()
     claimed: dict[int, Decimal] = {}
@@ -151,6 +170,17 @@ def match(
                 amount=line.amount)
             continue
         used.add(i)
+        if line.hsn != p.hsn:
+            add("HSN_DIFFERS", "block", f"Line {n} has a different HSN code",
+                "The code decides the tax rate and may mean different goods.", line=n,
+                expected=p.hsn, actual=line.hsn)
+        same = words(line.description) == words(p.description)
+        by_code = line.sku and sizes(line.description) == sizes(p.description) \
+            and similarity(line.description, p.description) >= 0.6
+        if not same and not by_code:
+            add("ITEM_DIFFERS", "block", f"Line {n} is described differently from the order",
+                "It may be the same item or a different size or type.", line=n,
+                expected=p.description, actual=line.description, amount=line.amount)
         over = line.unit_price - p.unit_price
         if over > p.unit_price * tolerance_pct / 100:
             pct = (over / p.unit_price * 100).quantize(Decimal("0.1")) if p.unit_price else None

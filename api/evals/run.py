@@ -1,4 +1,4 @@
-"""Scores the pipeline on the 50 synthetic invoices and the search questions.
+"""Scores the pipeline on the 56 synthetic invoices and the search questions.
 
   uv run python -m evals.run            # score, print, write evals/reports/latest.json
   uv run python -m evals.run --gate     # also exit 1 if a limit is broken (used in CI)
@@ -25,7 +25,7 @@ from evals import retrieval
 DATA = Path(__file__).resolve().parent.parent / "data"
 REPORTS = Path(__file__).with_name("reports")
 DOCUMENT_CODES = {"UNREADABLE", "NO_TEXT_LAYER"}  # say "a person must look", not "this is wrong"
-FIELDS = [f for f in Invoice.model_fields if f != "lines"]
+FIELDS = [f for f in Invoice.model_fields if f != "lines" and not f.startswith("printed_")]
 
 
 def wilson_upper(k: int, n: int, z: float = 1.96) -> float:
@@ -61,7 +61,8 @@ def score_case(case: dict, data: dict) -> dict:
 def summarise(results: list[dict]) -> dict:
     bad = [r for r in results if r["expected"]]
     good = [r for r in results if not r["expected"]]
-    false_clears = [r["id"] for r in bad if not r["codes"]]
+    readable = [r for r in bad if r["read"]]  # an unread document could not have cleared, so it proves nothing
+    false_clears = [r["id"] for r in readable if not r["codes"]]
     needless = [r["id"] for r in good if r["codes"]]
     tp, fp, fn = Counter(), Counter(), Counter()
     for r in results:
@@ -81,8 +82,8 @@ def summarise(results: list[dict]) -> dict:
     fields = sum(x["fields"] for x in by_layout.values())
     return {
         "invoices": len(results), "with_problems": len(bad),
-        "false_clears": {"count": len(false_clears), "of": len(bad), "ids": false_clears,
-                         "upper_95": round(wilson_upper(len(false_clears), len(bad)), 3)},
+        "false_clears": {"count": len(false_clears), "of": len(readable), "unread": len(bad) - len(readable), "ids": false_clears,
+                         "upper_95": round(wilson_upper(len(false_clears), len(readable)), 3)},
         "needless_reviews": {"count": len(needless), "of": len(good), "ids": needless},
         "field_accuracy": round(sum(x["fields_right"] for x in by_layout.values()) / fields, 3),
         "by_layout": dict(by_layout),
@@ -128,7 +129,7 @@ def main() -> int:
         problems.append(f"missed findings: {missed}")
     if p["field_accuracy"] < 0.85:
         problems.append(f"field accuracy {p['field_accuracy']} is under 0.85")
-    if s["test"]["vector"]["hit@3"] < 0.9:
+    if s["test"]["in use"]["hit@3"] < 0.9:
         problems.append("search hit@3 is under 0.9")
     for x in problems:
         print("LIMIT BROKEN:", x)

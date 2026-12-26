@@ -9,6 +9,7 @@ services:
     build: api
     environment:
       DATABASE_URL: postgresql://app:local-only@db:5432/app
+      SEED_DEMO: "true"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}

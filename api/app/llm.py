@@ -108,6 +108,14 @@ def run_tool(tools: dict[str, Tool], name: str, raw: Any, ctx: Ctx) -> tuple[str
     return json.dumps(result, ensure_ascii=False, default=str), False
 
 
+def _within_limits(ctx: Ctx, started: float) -> None:
+    s = settings()
+    if ctx.usage.total > s.agent_max_tokens_per_invoice:
+        raise ModelFailed("token limit for one invoice reached")
+    if time.monotonic() - started > s.agent_max_seconds:
+        raise ModelFailed("time limit for one invoice reached")
+
+
 class Claude:
     name = "anthropic"
 
@@ -115,7 +123,7 @@ class Claude:
         s = settings()
         self.model = s.anthropic_model
         kw = {"api_key": s.anthropic_api_key} if s.anthropic_api_key else {}
-        self.client = anthropic.Anthropic(timeout=s.llm_timeout_s, max_retries=2, **kw)
+        self.client = anthropic.Anthropic(timeout=s.llm_timeout_s, max_retries=1, **kw)
 
     def _common(self, system: str) -> dict:
         return {
@@ -148,9 +156,9 @@ class Claude:
         specs = [{"name": t.name, "description": t.description, "strict": True,
                   "input_schema": strict_schema(t.args)} for t in tools.values()]
         messages: list = [{"role": "user", "content": user}]
+        started = time.monotonic()
         for _ in range(s.agent_max_steps):
-            if ctx.usage.total > s.agent_max_tokens_per_invoice:
-                raise ModelFailed("token limit for one invoice reached")
+            _within_limits(ctx, started)
             res = self.client.beta.messages.create(**self._common(system), tools=specs, messages=messages)
             self._count(ctx, res.usage)
             if res.stop_reason != "tool_use":
@@ -206,9 +214,9 @@ class SecondProvider:
         specs = [{"type": "function", "name": t.name, "description": t.description, "strict": True,
                   "parameters": strict_schema(t.args)} for t in tools.values()]
         items: list = [{"role": "user", "content": user}]
+        started = time.monotonic()
         for _ in range(s.agent_max_steps):
-            if ctx.usage.total > s.agent_max_tokens_per_invoice:
-                raise ModelFailed("token limit for one invoice reached")
+            _within_limits(ctx, started)
             res = self.client.responses.create(
                 model=self.model, instructions=system, tools=specs, input=items, store=False,
                 include=["reasoning.encrypted_content"], max_output_tokens=MAX_OUTPUT)

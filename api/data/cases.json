@@ -2107,5 +2107,261 @@
    "igst": "0",
    "total": "57718.44"
   }
+ },
+ {
+  "id": "inv-51",
+  "kind": "bank_relabelled",
+  "layout": "table",
+  "expected": [
+   "BANK_CHANGED",
+   "BANK_MISSING"
+  ],
+  "note": null,
+  "invoice": {
+   "invoice_number": "06/26-27/451",
+   "invoice_date": "2026-11-14",
+   "po_number": "PO-2026-1051",
+   "vendor_name": "Yamuna Safety Supplies",
+   "vendor_gstin": "07AATCY6027L1ZJ",
+   "buyer_gstin": "03AAZCS4821K1ZV",
+   "bank_account": "50104976093706",
+   "ifsc": "HDFC0001206",
+   "lines": [
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "32",
+     "unit_price": "278.25",
+     "gst_rate": "18",
+     "amount": "8904.00"
+    }
+   ],
+   "taxable": "8904.00",
+   "cgst": "0",
+   "sgst": "0",
+   "igst": "1602.72",
+   "total": "10506.72"
+  }
+ },
+ {
+  "id": "inv-52",
+  "kind": "bank_added",
+  "layout": "table",
+  "expected": [
+   "BANK_CHANGED"
+  ],
+  "note": null,
+  "invoice": {
+   "invoice_number": "05/26-27/452",
+   "invoice_date": "2026-11-15",
+   "po_number": "PO-2026-1052",
+   "vendor_name": "Doaba Packaging Works",
+   "vendor_gstin": "03AAUFD3368J1Z3",
+   "buyer_gstin": "03AAZCS4821K1ZV",
+   "bank_account": "50104146744755",
+   "ifsc": "HDFC0001205",
+   "lines": [
+    {
+     "sku": "PKG-BUB-1M",
+     "description": "Bubble wrap 1 m x 100 m",
+     "hsn": "3921",
+     "qty": "39",
+     "unit_price": "1372.80",
+     "gst_rate": "18",
+     "amount": "53539.20"
+    }
+   ],
+   "taxable": "53539.20",
+   "cgst": "4818.53",
+   "sgst": "4818.53",
+   "igst": "0",
+   "total": "63176.26"
+  }
+ },
+ {
+  "id": "inv-53",
+  "kind": "two_invoices",
+  "layout": "table",
+  "expected": [
+   "SEVERAL_INVOICES"
+  ],
+  "note": null,
+  "invoice": {
+   "invoice_number": "04/26-27/453",
+   "invoice_date": "2026-11-16",
+   "po_number": "PO-2026-1053",
+   "vendor_name": "Aravalli Electricals",
+   "vendor_gstin": "06AAVFA9042H1Z5",
+   "buyer_gstin": "03AAZCS4821K1ZV",
+   "bank_account": "50103317395804",
+   "ifsc": "HDFC0001204",
+   "lines": [
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "15",
+     "unit_price": "2140.00",
+     "gst_rate": "18",
+     "amount": "32100.00"
+    },
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "5",
+     "unit_price": "1489.75",
+     "gst_rate": "18",
+     "amount": "7448.75"
+    }
+   ],
+   "taxable": "39548.75",
+   "cgst": "0",
+   "sgst": "0",
+   "igst": "7118.78",
+   "total": "46667.53"
+  }
+ },
+ {
+  "id": "inv-54",
+  "kind": "wrong_size",
+  "layout": "compact",
+  "expected": [
+   "UNMATCHED_LINE"
+  ],
+  "note": null,
+  "invoice": {
+   "invoice_number": "02/26-27/454",
+   "invoice_date": "2026-11-17",
+   "po_number": "PO-2026-1054",
+   "vendor_name": "Deccan Fasteners LLP",
+   "vendor_gstin": "29AAYFD7731Q1Z8",
+   "buyer_gstin": "03AAZCS4821K1ZV",
+   "bank_account": "50101658697902",
+   "ifsc": "HDFC0001202",
+   "lines": [
+    {
+     "sku": null,
+     "description": "Hex nut M10 zinc",
+     "hsn": "7318",
+     "qty": "1457",
+     "unit_price": "3.92",
+     "gst_rate": "18",
+     "amount": "5711.44"
+    }
+   ],
+   "taxable": "5711.44",
+   "cgst": "0",
+   "sgst": "0",
+   "igst": "1028.06",
+   "total": "6739.50"
+  }
+ },
+ {
+  "id": "inv-55",
+  "kind": "hsn_changed",
+  "layout": "table",
+  "expected": [
+   "HSN_DIFFERS"
+  ],
+  "note": null,
+  "invoice": {
+   "invoice_number": "03/26-27/455",
+   "invoice_date": "2026-11-18",
+   "po_number": "PO-2026-1055",
+   "vendor_name": "Konkan Paints & Coatings",
+   "vendor_gstin": "27AAWCK5519R1ZD",
+   "buyer_gstin": "03AAZCS4821K1ZV",
+   "bank_account": "50102488046853",
+   "ifsc": "HDFC0001203",
+   "lines": [
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "9999",
+     "qty": "11",
+     "unit_price": "7560.00",
+     "gst_rate": "18",
+     "amount": "83160.00"
+    },
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "3",
+     "unit_price": "854.40",
+     "gst_rate": "18",
+     "amount": "2563.20"
+    },
+    {
+     "sku": "PNT-EPX-20",
+     "description": "Epoxy primer grey 20 L",
+     "hsn": "3208",
+     "qty": "6",
+     "unit_price": "4850.00",
+     "gst_rate": "18",
+     "amount": "29100.00"
+    }
+   ],
+   "taxable": "114823.20",
+   "cgst": "0",
+   "sgst": "0",
+   "igst": "20668.18",
+   "total": "135491.38"
+  }
+ },
+ {
+  "id": "inv-56",
+  "kind": "odd_date",
+  "layout": "table",
+  "expected": [
+   "DATE_MISSING"
+  ],
+  "note": null,
+  "invoice": {
+   "invoice_number": "02/26-27/456",
+   "invoice_date": "2026-11-19",
+   "po_number": "PO-2026-1056",
+   "vendor_name": "Deccan Fasteners LLP",
+   "vendor_gstin": "29AAYFD7731Q1Z8",
+   "buyer_gstin": "03AAZCS4821K1ZV",
+   "bank_account": "50101658697902",
+   "ifsc": "HDFC0001202",
+   "lines": [
+    {
+     "sku": "FST-HX-M12",
+     "description": "Hex bolt M12 x 50 zinc",
+     "hsn": "7318",
+     "qty": "1427",
+     "unit_price": "13.44",
+     "gst_rate": "18",
+     "amount": "19178.88"
+    },
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "467",
+     "unit_price": "4.16",
+     "gst_rate": "18",
+     "amount": "1942.72"
+    },
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "1222",
+     "unit_price": "2.10",
+     "gst_rate": "18",
+     "amount": "2566.20"
+    }
+   ],
+   "taxable": "23687.80",
+   "cgst": "0",
+   "sgst": "0",
+   "igst": "4263.80",
+   "total": "27951.60"
+  }
  }
 ]

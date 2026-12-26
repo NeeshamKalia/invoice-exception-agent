@@ -4,7 +4,7 @@
 
 | Step | Code | Can a model affect it? |
 |---|---|---|
-| Read | `extraction.py` | Yes. Key values are then looked up in the PDF's own text, and any that are missing become findings. Scans have no text to check against, so they always go to a person. |
+| Read | `extraction.py` | Yes. Values are then looked up in the PDF's own text, and any that are missing become findings. Scans have no text to check against, so they always go to a person. |
 | Match | `matching.py` | No. Pure functions on `Decimal`. |
 | Explain | `investigate.py` | Yes, but only text for the reviewer. Citations must be clauses the agent retrieved in that run. |
 | Wait | `workflow.py` | No. LangGraph `interrupt`, saved in Postgres. |
@@ -14,7 +14,9 @@
 
 **The matcher runs again before anything is settled.** An invoice can wait for days while other invoices bill the same receipt. Clearing and approving both take a lock, reload the records and match again. If a new problem appears, the reviewer is shown it instead of approving blind.
 
-**Search is the simplest version that worked.** Four methods were compared on a dev and a held-out set. Hybrid search and reranking added latency without better results on 56 short clauses. That may change with longer documents or searches for exact codes, and the comparison is there to be run again.
+**Search is the simplest version that worked.** Four methods were compared on a dev and a held-out set. Hybrid search and reranking added latency without a clear gain on 56 short clauses. That may change with longer documents or searches for exact codes, and the comparison is there to be run again.
+
+**The decision is one database transaction.** The status change and its audit entry commit together. Resuming the workflow afterwards is bookkeeping, so a failure there cannot lose or repeat a decision.
 
 **One provider's failure ends that provider's attempt.** The second provider starts from the beginning instead of continuing a half-finished conversation, because reasoning and tool history do not carry over. If both fail, reading falls back to the fixed rules, explaining falls back to a template, and otherwise a person takes over.
 

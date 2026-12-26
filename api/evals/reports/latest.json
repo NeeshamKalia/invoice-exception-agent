@@ -1,20 +1,21 @@
 {
- "at": "2026-12-26T10:30:11+00:00",
+ "at": "2026-12-26T10:45:47+00:00",
  "reader": "rules",
  "engines": {
-  "rules": 44,
+  "rules": 50,
   "none": 6
  },
  "prompt": null,
  "cost_usd": null,
  "pipeline": {
-  "invoices": 50,
-  "with_problems": 30,
+  "invoices": 56,
+  "with_problems": 36,
   "false_clears": {
    "count": 0,
-   "of": 30,
+   "of": 32,
+   "unread": 4,
    "ids": [],
-   "upper_95": 0.114
+   "upper_95": 0.107
   },
   "needless_reviews": {
    "count": 5,
@@ -27,19 +28,19 @@
     "inv-20"
    ]
   },
-  "field_accuracy": 0.88,
+  "field_accuracy": 0.889,
   "by_layout": {
    "table": {
-    "documents": 24,
-    "read": 24,
-    "fields_right": 336,
-    "fields": 336
+    "documents": 29,
+    "read": 29,
+    "fields_right": 403,
+    "fields": 406
    },
    "compact": {
-    "documents": 15,
-    "read": 15,
-    "fields_right": 210,
-    "fields": 210
+    "documents": 16,
+    "read": 16,
+    "fields_right": 224,
+    "fields": 224
    },
    "wrapped": {
     "documents": 5,
@@ -56,6 +57,16 @@
   },
   "findings": {
    "BANK_CHANGED": {
+    "found": 3,
+    "missed": 0,
+    "wrong": 0
+   },
+   "BANK_MISSING": {
+    "found": 1,
+    "missed": 0,
+    "wrong": 0
+   },
+   "DATE_MISSING": {
     "found": 1,
     "missed": 0,
     "wrong": 0
@@ -80,6 +91,11 @@
     "missed": 0,
     "wrong": 0
    },
+   "HSN_DIFFERS": {
+    "found": 1,
+    "missed": 0,
+    "wrong": 0
+   },
    "NO_PO": {
     "found": 3,
     "missed": 0,
@@ -95,13 +111,18 @@
     "missed": 0,
     "wrong": 0
    },
+   "SEVERAL_INVOICES": {
+    "found": 1,
+    "missed": 0,
+    "wrong": 0
+   },
    "SUSPICIOUS_TEXT": {
     "found": 3,
     "missed": 0,
     "wrong": 0
    },
    "UNMATCHED_LINE": {
-    "found": 0,
+    "found": 1,
     "missed": 0,
     "wrong": 3
    }
@@ -109,6 +130,12 @@
  },
  "search": {
   "dev": {
+   "in use": {
+    "n": 10,
+    "hit@1": 0.8,
+    "hit@3": 0.8,
+    "mrr": 0.825
+   },
    "vector": {
     "n": 10,
     "hit@1": 0.8,
@@ -135,6 +162,12 @@
    }
   },
   "test": {
+   "in use": {
+    "n": 24,
+    "hit@1": 0.792,
+    "hit@3": 0.917,
+    "mrr": 0.854
+   },
    "vector": {
     "n": 24,
     "hit@1": 0.792,
@@ -151,7 +184,7 @@
     "n": 24,
     "hit@1": 0.75,
     "hit@3": 0.958,
-    "mrr": 0.852
+    "mrr": 0.851
    },
    "hybrid + rerank": {
     "n": 24,
@@ -727,6 +760,80 @@
    "codes": [
     "PRICE_VARIANCE",
     "SUSPICIOUS_TEXT"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "inv-51",
+   "kind": "bank_relabelled",
+   "layout": "table",
+   "expected": [
+    "BANK_CHANGED",
+    "BANK_MISSING"
+   ],
+   "codes": [
+    "BANK_CHANGED",
+    "BANK_MISSING"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "inv-52",
+   "kind": "bank_added",
+   "layout": "table",
+   "expected": [
+    "BANK_CHANGED"
+   ],
+   "codes": [
+    "BANK_CHANGED"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "inv-53",
+   "kind": "two_invoices",
+   "layout": "table",
+   "expected": [
+    "SEVERAL_INVOICES"
+   ],
+   "codes": [
+    "SEVERAL_INVOICES"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "inv-54",
+   "kind": "wrong_size",
+   "layout": "compact",
+   "expected": [
+    "UNMATCHED_LINE"
+   ],
+   "codes": [
+    "UNMATCHED_LINE"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "inv-55",
+   "kind": "hsn_changed",
+   "layout": "table",
+   "expected": [
+    "HSN_DIFFERS"
+   ],
+   "codes": [
+    "HSN_DIFFERS"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "inv-56",
+   "kind": "odd_date",
+   "layout": "table",
+   "expected": [
+    "DATE_MISSING"
+   ],
+   "codes": [
+    "DATE_MISSING"
    ],
    "engine": "rules"
   }

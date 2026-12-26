@@ -76,7 +76,8 @@ def test_records_that_changed_force_a_new_look(as_user):
     po = db.one("select po_number from invoices where id=%s", iid)["po_number"]
     db.run("update po_lines set received = 0 where po_number = %s", po)
     r = c.post(f"/api/invoices/{iid}/decision", json={"action": "approve", "note": "tax is fine"})
-    assert r.status_code == 409 and "checked again" in r.json()["detail"]
+    assert r.status_code == 409 and "being checked again" in r.json()["detail"]
+    worker.work_once()
     d = c.get(f"/api/invoices/{iid}").json()
     assert d["status"] == "needs_review" and "QTY_OVER_RECEIVED" in [f["code"] for f in d["match"]["findings"]]
     assert c.post(f"/api/invoices/{iid}/decision", json={"action": "approve", "note": "seen it"}).status_code == 200

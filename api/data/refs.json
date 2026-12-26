@@ -1128,6 +1128,141 @@
      "received": "768"
     }
    ]
+  },
+  {
+   "number": "PO-2026-1051",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "32",
+     "unit_price": "278.25",
+     "gst_rate": "18",
+     "received": "32"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1052",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-BUB-1M",
+     "description": "Bubble wrap 1 m x 100 m",
+     "hsn": "3921",
+     "qty": "39",
+     "unit_price": "1372.80",
+     "gst_rate": "18",
+     "received": "39"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1053",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "15",
+     "unit_price": "2140.00",
+     "gst_rate": "18",
+     "received": "15"
+    },
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "5",
+     "unit_price": "1489.75",
+     "gst_rate": "18",
+     "received": "5"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1054",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "1457",
+     "unit_price": "3.92",
+     "gst_rate": "18",
+     "received": "1457"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1055",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "3208",
+     "qty": "11",
+     "unit_price": "7560.00",
+     "gst_rate": "18",
+     "received": "11"
+    },
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "3",
+     "unit_price": "854.40",
+     "gst_rate": "18",
+     "received": "3"
+    },
+    {
+     "sku": "PNT-EPX-20",
+     "description": "Epoxy primer grey 20 L",
+     "hsn": "3208",
+     "qty": "6",
+     "unit_price": "4850.00",
+     "gst_rate": "18",
+     "received": "6"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1056",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-HX-M12",
+     "description": "Hex bolt M12 x 50 zinc",
+     "hsn": "7318",
+     "qty": "1427",
+     "unit_price": "13.44",
+     "gst_rate": "18",
+     "received": "1427"
+    },
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "467",
+     "unit_price": "4.16",
+     "gst_rate": "18",
+     "received": "467"
+    },
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "1222",
+     "unit_price": "2.10",
+     "gst_rate": "18",
+     "received": "1222"
+    }
+   ]
   }
  ],
  "history": [

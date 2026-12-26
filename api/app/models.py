@@ -30,6 +30,9 @@ class Invoice(BaseModel):
     sgst: Decimal = Decimal(0)
     igst: Decimal = Decimal(0)
     total: Decimal
+    # Found in the PDF's text by code, whatever the reader reported.
+    printed_accounts: list[str] = Field(default_factory=list)
+    printed_ifsc: list[str] = Field(default_factory=list)
 
 
 class POLine(BaseModel):
@@ -47,6 +50,8 @@ class PurchaseOrder(BaseModel):
     number: str
     vendor_id: str
     lines: list[POLine]
+    # Settled invoices with a line nobody could tie to this order, so "billed" may be too low.
+    unplaced: list[str] = Field(default_factory=list)
 
 
 class Vendor(BaseModel):

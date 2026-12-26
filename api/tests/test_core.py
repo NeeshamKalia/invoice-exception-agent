@@ -2,7 +2,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from app.extraction import Unreadable, grounding, number, to_invoice
+from app.config import ROOT
+from app.extraction import Unreadable, grounding, number, pdf_text, to_invoice
 from app.gst import valid_gstin
 from app.matching import match, pair_line, rupees
 from app.models import Invoice, Line, PastInvoice, POLine, PurchaseOrder
@@ -84,8 +85,12 @@ def test_ambiguous_description_is_left_to_a_person():
 
 def test_values_not_on_the_document_are_flagged(clean):
     inv, _ = clean
-    text = f"{inv.invoice_number} {inv.vendor_gstin} {inv.po_number} {inv.bank_account} {inv.lines[0].unit_price} 99.00"
-    assert [f.title for f in grounding(inv, text)] == ["Could not confirm the total"]
+    text = pdf_text((ROOT / "data/invoices/inv-01.pdf").read_bytes(), 20)
+    assert grounding(inv, text) == []
+    inv.lines[0].qty += 1
+    inv.total += 1
+    titles = {f.title for f in grounding(inv, text)}
+    assert titles == {"Could not confirm the total", "Could not confirm the line 1 quantity"}
 
 
 @pytest.mark.parametrize("bad", ["NaN", "Infinity", "1e99", "abc", ""])

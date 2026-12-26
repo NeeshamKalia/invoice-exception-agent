@@ -49,10 +49,14 @@ QUESTIONS = {
     "SUSPICIOUS_TEXT": "Instructions on the invoice aimed at automated systems",
     "HIGH_VALUE": "Who approves invoices of high value?",
     "UNMATCHED_LINE": "Item delivered is different from the purchase order",
+    "ITEM_DIFFERS": "Item delivered is different from the purchase order",
+    "HSN_DIFFERS": "HSN code on the invoice differs from the purchase order",
+    "BANK_MISSING": "Bank details printed on the invoice",
 }
 REJECT = {"DUPLICATE", "SUSPICIOUS_TEXT"}
 NO_CONTACT = {"BANK_CHANGED", "SUSPICIOUS_TEXT"}
-INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT"}
+INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT", "EARLIER_UNMATCHED", "DATE_MISSING", "BANK_MISSING",
+            "SEVERAL_INVOICES"}
 
 
 def _message(inv: Invoice, findings: list[Finding]) -> str:
@@ -152,7 +156,7 @@ def investigate(inv: Invoice, result: MatchResult, refs: Refs, invoice_id: int |
         return by_rules(inv, result, vendor_id)
     seen: dict = {}
     # Payment details are not needed to explain a mismatch, so they are not sent.
-    data = inv.model_dump(mode="json", exclude={"bank_account", "ifsc"})
+    data = inv.model_dump(mode="json", exclude={"bank_account", "ifsc", "printed_accounts", "printed_ifsc"})
     listed = [{"finding": n, **f.model_dump(mode="json", exclude={"severity"})}
               for n, f in enumerate(result.findings, 1)]
     user = (f"<invoice_data>\n{json.dumps(data, ensure_ascii=False).replace('<', '&lt;')}\n</invoice_data>\n\n"

@@ -2,6 +2,7 @@ import secrets
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
-    app_env: str = "development"
+    app_env: Literal["development", "production"] = "development"
     app_secret: str = ""
     # Empty means "start the embedded Postgres" (development only).
     database_url: str = ""
@@ -22,7 +23,8 @@ class Settings(BaseSettings):
     db_user: str = "app"
     db_password: str = ""
     run_worker: bool = True
-    seed_demo: bool = True
+    # Demo accounts have a published password. Unset: only for the embedded development database.
+    seed_demo: bool | None = None
 
     # auto: use a model when a credential exists, otherwise rules only. live | rules force it.
     llm_mode: str = "auto"
@@ -34,6 +36,7 @@ class Settings(BaseSettings):
     openai_model: str = ""
     llm_timeout_s: float = 90
     agent_max_steps: int = 6
+    agent_max_seconds: float = 240
     agent_max_tokens_per_invoice: int = 120_000
 
     s3_bucket: str = ""
@@ -59,6 +62,8 @@ def settings() -> Settings:
     if s.db_host and not s.database_url:
         s.database_url = (f"postgresql://{quote(s.db_user)}:{quote(s.db_password, safe='')}@{s.db_host}:5432/"
                           f"{s.db_name}?sslmode=require")
+    if s.seed_demo is None:
+        s.seed_demo = not s.production and not s.database_url
     if s.production:
         if len(s.app_secret) < 32:
             raise RuntimeError("APP_SECRET must be at least 32 characters in production")

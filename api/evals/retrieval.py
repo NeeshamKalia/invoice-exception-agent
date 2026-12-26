@@ -26,10 +26,11 @@ def run() -> dict:
     key = [r.keyword_search(x["q"], x["vendor"]) for x in qs]
     hyb = [r.fuse(a, b) for a, b in zip(vec, key, strict=True)]
     rer = [r.rerank(x["q"], h[:12]) for x, h in zip(qs, hyb, strict=True)]
+    live = [r.search(x["q"], x["vendor"]) for x in qs]  # exactly what the agent calls, cut-off included
     out = {"dev": {}, "test": {}}
     for split in out:
         idx = [i for i, x in enumerate(qs) if x["split"] == split and x["gold"]]
-        for name, res in {"vector": vec, "keyword": key, "hybrid": hyb, "hybrid + rerank": rer}.items():
+        for name, res in {"in use": live, "vector": vec, "keyword": key, "hybrid": hyb, "hybrid + rerank": rer}.items():
             out[split][name] = score({n: [c["id"] for c in res[i]] for n, i in enumerate(idx)}, [qs[i] for i in idx])
 
     def refusal(top, split, cut):

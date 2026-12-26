@@ -13,7 +13,7 @@ from .workflow import process
 
 log = logging.getLogger("worker")
 MAX_ATTEMPTS = 3
-LEASE = "10 minutes"
+LEASE = "20 minutes"  # longer than the slowest run the model time limits allow
 
 
 def claim() -> dict | None:
@@ -28,6 +28,9 @@ def work_once() -> bool:
     if not job:
         return False
     iid = job["invoice_id"]
+    if job["attempts"] > MAX_ATTEMPTS:  # earlier attempts killed the process before it could report
+        give_up(iid, job["id"], "the worker stopped during every attempt")
+        return True
     try:
         db.run("update invoices set status='processing' where id=%s and status='queued'", iid)
         process(iid)

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import auth, db, llm, storage, worker, workflow
@@ -40,9 +41,38 @@ async def lifespan(_: FastAPI):
     db.close()
 
 
+class BodyLimit:
+    """Stops large bodies before they are parsed. FastAPI reads uploads before it checks who is asking."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = 1_000_000 + (settings().max_upload_bytes if scope["path"] == "/api/invoices" else 0)
+        length = dict(scope["headers"]).get(b"content-length", b"0")
+        if not length.isdigit() or int(length) > limit:
+            return await JSONResponse({"detail": "The file is too large."}, 413)(scope, receive, send)
+        seen = 0
+
+        async def counted():
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > limit:
+                raise HTTPException(413, "The file is too large.")
+            return message
+
+        await self.app(scope, counted, send)
+
+
 app = FastAPI(title="Invoice exception agent", lifespan=lifespan, dependencies=[Depends(auth.same_site)],
               docs_url=None if settings().production else "/api/docs", redoc_url=None,
               openapi_url=None if settings().production else "/api/openapi.json")
+
+
+app.add_middleware(BodyLimit)
 
 
 @app.middleware("http")
@@ -140,12 +170,15 @@ def invoice(invoice_id: int, user: auth.User):
         row.pop(key)
     if row["data"] and row["data"].get("bank_account"):
         row["data"]["bank_account"] = "ending " + row["data"]["bank_account"][-4:]
+    for key in ("printed_accounts", "printed_ifsc"):
+        (row["data"] or {}).pop(key, None)
     row["history"] = db.rows("select actor, action, detail, at from audit_log where invoice_id = %s order by id",
                              invoice_id)
     row["usage"] = db.one("select count(*) as calls, sum(cost_usd) as cost, sum(latency_ms) as ms from llm_calls "
                           "where invoice_id = %s", invoice_id)
     row["can_decide"] = row["status"] == "needs_review" and user["role"] == "approver" and not own
-    row["can_approve"] = row["can_decide"] and bool(row["data"])
+    failed = any(f["code"] == "FAILED" for f in (row["match"] or {}).get("findings", []))
+    row["can_approve"] = row["can_decide"] and bool(row["data"]) and not failed
     return row
 
 
@@ -165,7 +198,8 @@ def decide(invoice_id: int, body: Decision, user: auth.Approver):
     row = _invoice(invoice_id)
     if row["uploaded_by"] == user["id"]:
         raise HTTPException(403, "You uploaded this invoice, so someone else must decide it.")
-    note = body.note.strip()
+    # Control characters and lone surrogates cannot be stored, and have no place in a reason.
+    note = "".join(ch for ch in body.note if ch.isprintable() or ch == "\n").strip()
     if len(note) < 5:
         raise HTTPException(422, "Write a short reason for your decision.")
     try:
