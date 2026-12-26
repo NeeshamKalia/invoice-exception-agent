@@ -3,20 +3,25 @@
   uv run python -m evals.run            # score, print, write evals/reports/latest.json
   uv run python -m evals.run --gate     # also exit 1 if a limit is broken (used in CI)
 
-With a model credential this calls the model for every invoice and costs money. LLM_MODE=rules never does.
+With a model credential, the first configured model reads every invoice. That can cost money, and free
+tiers have a daily limit. Answers are kept in evals/.cache, so a stopped run continues where it ended.
+LLM_MODE=rules never calls a model.
 """
 
 import argparse
+import hashlib
 import json
 import math
 import sys
+import threading
+import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from app import llm
+from app import extraction, llm
 from app.extraction import PROMPT, Unreadable, extract
 from app.matching import match, norm_number
 from app.models import Invoice, PastInvoice, PurchaseOrder, Refs, Vendor
@@ -26,6 +31,48 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 REPORTS = Path(__file__).with_name("reports")
 DOCUMENT_CODES = {"UNREADABLE", "NO_TEXT_LAYER"}  # say "a person must look", not "this is wrong"
 FIELDS = [f for f in Invoice.model_fields if f != "lines" and not f.startswith("printed_")]
+
+
+class ProviderRefused(Exception):
+    """The provider refuses to go on: quota used up, wrong key or unknown model. Not caught by the pipeline, so rules never fill in for a model."""
+
+
+class Scored:
+    """The first configured model, paced, with answers saved to disk. No fallback: a score belongs to one model."""
+
+    def __init__(self, inner, per_minute: float):
+        self.inner, self.name, self.model = inner, inner.name, inner.model
+        self.free = getattr(inner, "free", False)
+        self.gap, self.next, self.lock = 60 / per_minute, 0.0, threading.Lock()
+
+    def read(self, system, pdf, schema, ctx):
+        key = hashlib.sha256(system.encode() + json.dumps(schema.model_json_schema()).encode() + pdf).hexdigest()
+        path = Path(__file__).with_name(".cache") / self.model / f"{key}.json"
+        if path.exists():
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            ctx.usage = llm.Usage(**saved["usage"])
+            return schema.model_validate(saved["answer"])
+        for wait in (30, 60, None):
+            with self.lock:
+                time.sleep(max(0, self.next - time.monotonic()))
+                self.next = time.monotonic() + self.gap
+            try:
+                answer = self.inner.read(system, pdf, schema, ctx)
+                break
+            except Exception as e:
+                status = getattr(e, "status_code", None)
+                if status in (400, 401, 403, 404) or (status == 429 and wait is None):
+                    raise ProviderRefused(str(e)[:300]) from e  # a bad key or model name fails every invoice
+                if status != 429:
+                    raise
+                time.sleep(wait)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"answer": answer.model_dump(mode="json"), "usage": vars(ctx.usage)}), encoding="utf-8")
+        return answer
+
+
+def model_only(text):
+    raise Unreadable("the model gave no usable answer")
 
 
 def wilson_upper(k: int, n: int, z: float = 1.96) -> float:
@@ -95,15 +142,25 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gate", action="store_true")
     ap.add_argument("--limit", type=int, default=0, help="score only the first N invoices")
+    ap.add_argument("--per-minute", type=float, default=5, help="model requests per minute")
     args = ap.parse_args()
     data = json.loads((DATA / "refs.json").read_text(encoding="utf-8"))
     cases = json.loads((DATA / "cases.json").read_text(encoding="utf-8"))
     cases = cases[:args.limit] if args.limit else cases
     costs: list[Decimal] = []
-    if llm.providers():
-        llm._record = lambda ctx, p, ok, err, ms: costs.append(llm.cost(p.model, ctx.usage) or Decimal(0))
-    with ThreadPoolExecutor(6) as ex:
+    if chain := llm.providers():
+        scored = Scored(chain[0], args.per_minute)
+        llm.providers = lambda: (scored,)
+        extraction.read_with_rules = model_only
+        llm._record = lambda ctx, p, ok, err, ms: costs.append(llm.cost(p, ctx.usage) or Decimal(0))
+    ex = ThreadPoolExecutor(6)
+    try:
         results = list(ex.map(lambda c: score_case(c, data), cases))
+    except ProviderRefused as e:
+        ex.shutdown(cancel_futures=True)
+        print(f"The provider refused, so nothing was scored. Finished answers are saved. If this is a limit, run "
+              f"this again later to continue.\n{e}")
+        return 2
     engines = Counter(r["engine"] for r in results)
     report = {
         "at": datetime.now(UTC).isoformat(timespec="seconds"),

@@ -1,5 +1,6 @@
-"""Model access: Claude first, an optional second provider, and a typed failure that sends the
-invoice to a person. Each provider supports two shapes: read a document, and run a tool loop."""
+"""Model access: Claude, Gemini and OpenAI, whichever are configured, tried in that order, and a
+typed failure that sends the invoice to a person. Each provider supports two shapes: read a document,
+and run a tool loop."""
 
 import base64
 import json
@@ -14,6 +15,8 @@ from typing import Any
 
 import anthropic
 import openai
+from google import genai
+from google.genai import types as gemini_types
 from pydantic import BaseModel, ValidationError
 
 from . import db
@@ -28,12 +31,17 @@ PRICES = {
     "claude-opus-5-6": ("4", "20", "0.20"),
     "claude-sonnet-5-6": ("2", "10", "0.10"),
     "claude-haiku-5-5": ("0.10", "0.50", None),
+    "gemini-3.8-flash": ("1.50", "7.50", "0.15"),  # from 1 January 2027; half this before then
 }
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
 class ModelFailed(Exception):
     """This provider could not give a usable answer. The next one is tried."""
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class AllModelsFailed(Exception):
@@ -180,7 +188,67 @@ class Claude:
         raise ModelFailed("step limit reached")
 
 
-class SecondProvider:
+class Gemini:
+    """Uses the Interactions API without server-side storage, so each request carries the full history."""
+
+    name = "gemini"
+
+    def __init__(self, model: str):
+        s = settings()
+        self.model, self.free = model, not s.gemini_paid
+        self.client = genai.Client(api_key=s.gemini_api_key, http_options=gemini_types.HttpOptions(
+            timeout=int(s.llm_timeout_s * 1000), retry_options=gemini_types.HttpRetryOptions(attempts=1)))
+
+    def _send(self, system: str, steps: list, ctx: Ctx, **kw):
+        try:
+            res = self.client.interactions.create(
+                model=self.model, system_instruction=system, input=steps, store=False,
+                generation_config={"max_output_tokens": MAX_OUTPUT}, **kw)
+        except Exception as e:
+            # This API raises its own error family, separate from google.genai.errors and not exported.
+            raise ModelFailed(f"{type(e).__name__}: {e}", getattr(e, "status_code", None)) from e
+        if u := res.usage:
+            cached, prompt_tokens = u.total_cached_tokens or 0, u.total_input_tokens or 0
+            ctx.usage.input += max(prompt_tokens - cached, 0)
+            ctx.usage.cache_read += cached
+            # Everything that is not input is billed as output, thinking included.
+            ctx.usage.output += max((u.total_tokens or 0) - prompt_tokens, u.total_output_tokens or 0)
+        return res
+
+    def read(self, system: str, pdf: bytes, schema: type[BaseModel], ctx: Ctx) -> BaseModel:
+        res = self._send(system, [{"type": "user_input", "content": [
+            {"type": "document", "data": base64.b64encode(pdf).decode(), "mime_type": "application/pdf"},
+            {"type": "text", "text": "Return the contents of this invoice."}]}], ctx,
+            response_format={"type": "text", "mime_type": "application/json", "schema": strict_schema(schema)})
+        if res.status != "completed" or not res.output_text:
+            raise ModelFailed(f"stopped: {res.status}")
+        return schema.model_validate_json(res.output_text)
+
+    def loop(self, system: str, user: str, tools: dict[str, Tool], final: str, ctx: Ctx) -> BaseModel:
+        specs = [{"type": "function", "name": t.name, "description": t.description,
+                  "parameters": strict_schema(t.args)} for t in tools.values()]
+        steps: list = [{"type": "user_input", "content": [{"type": "text", "text": user}]}]
+        started = time.monotonic()
+        for _ in range(settings().agent_max_steps):
+            _within_limits(ctx, started)
+            res = self._send(system, steps, ctx, tools=specs)
+            calls = [x for x in res.steps or [] if x.type == "function_call"]
+            if res.status not in ("requires_action", "completed") or not calls:
+                raise ModelFailed(f"stopped without a report: {res.status}")
+            steps += res.steps  # as received: thought signatures must come back unchanged
+            for call in calls:
+                if call.name == final:
+                    try:
+                        return tools[final].args.model_validate(call.arguments)
+                    except ValidationError as e:
+                        raise ModelFailed("report did not match the schema") from e
+                text, is_error = run_tool(tools, call.name, call.arguments, ctx)
+                steps.append({"type": "function_result", "name": call.name, "call_id": call.id,
+                              "is_error": is_error, "result": [{"type": "text", "text": text}]})
+        raise ModelFailed("step limit reached")
+
+
+class OpenAI:
     name = "openai"
 
     def __init__(self):
@@ -258,15 +326,19 @@ def providers() -> tuple:
     chain = []
     if _has_claude():
         chain.append(Claude())
+    if s.gemini_api_key:
+        chain += [Gemini(m) for m in dict.fromkeys((s.gemini_model, s.gemini_fallback_model)) if m]
     if s.openai_api_key and s.openai_model:
-        chain.append(SecondProvider())
+        chain.append(OpenAI())
     if s.llm_mode == "live" and not chain:
         raise RuntimeError("LLM_MODE=live but no model credential is set")
     return tuple(chain)
 
 
-def cost(model: str, u: Usage) -> Decimal | None:
-    price = PRICES.get(model)
+def cost(provider, u: Usage) -> Decimal | None:
+    if getattr(provider, "free", False):
+        return Decimal(0)
+    price = PRICES.get(provider.model)
     if not price:
         return None
     i, o, c = (Decimal(x) if x else Decimal(price[0]) for x in price)
@@ -281,7 +353,7 @@ def _record(ctx: Ctx, provider, ok: bool, error: str | None, ms: int) -> None:
                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                ctx.invoice_id, ctx.purpose, provider.name, provider.model, ctx.prompt_version, ok,
                mask(error)[:500] if error else None, u.input + u.cache_write, u.output, u.cache_read,
-               cost(provider.model, u), ms)
+               cost(provider, u), ms)
     except Exception:
         log.exception("could not record a model call")
 
@@ -307,7 +379,7 @@ def call(ctx: Ctx, fn: Callable[[Any], BaseModel]) -> tuple[BaseModel, str]:
             answer = fn(provider)
         except ModelFailed as e:
             error = str(e)
-        except (anthropic.APIError, openai.APIError, ValidationError, ValueError) as e:
+        except (anthropic.APIError, openai.APIError, ValueError) as e:
             error = f"{type(e).__name__}: {e}"
         ms = int((time.monotonic() - started) * 1000)
         _record(ctx, provider, error is None, error, ms)

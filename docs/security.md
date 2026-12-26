@@ -23,7 +23,7 @@ Someone sending a false invoice, by email or through a clerk. They control every
 
 ## What leaves the system
 
-With a model enabled, the whole PDF goes to the provider for reading, bank details included. Check that this is acceptable for your suppliers' data before using real invoices.
+With a model enabled, the whole PDF goes to the provider for reading, bank details included. Google may use content sent on Gemini's free tier to improve its products, so production refuses a free key. Check that this is acceptable for your suppliers' data before using real invoices.
 
 ## What the review found
 

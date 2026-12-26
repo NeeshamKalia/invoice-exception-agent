@@ -18,7 +18,7 @@
 
 **The decision is one database transaction.** The status change and its audit entry commit together. Resuming the workflow afterwards is bookkeeping, so a failure there cannot lose or repeat a decision.
 
-**One provider's failure ends that provider's attempt.** The second provider starts from the beginning instead of continuing a half-finished conversation, because reasoning and tool history do not carry over. If both fail, reading falls back to the fixed rules, explaining falls back to a template, and otherwise a person takes over.
+**One provider's failure ends that provider's attempt.** The next provider starts from the beginning instead of continuing a half-finished conversation, because reasoning and tool history do not carry over. If all fail, reading falls back to the fixed rules, explaining falls back to a template, and otherwise a person takes over.
 
 **The embedded database is for development only.** `DATABASE_URL` or `DB_HOST` selects a real one, and production refuses to start without it.
 

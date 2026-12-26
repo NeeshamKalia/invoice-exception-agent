@@ -19,6 +19,7 @@ dependencies = [
   "pypdf",
   "pyjwt",
   "langfuse",
+  "google-genai>=3.12.0",
 ]
 
 [project.optional-dependencies]

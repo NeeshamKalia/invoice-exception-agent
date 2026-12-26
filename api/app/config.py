@@ -31,7 +31,13 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-6"
     anthropic_effort: str = "medium"
-    # The second provider is used only when both of these are set.
+    # Gemini's free tier covers both models, each with its own limits, so one can stand in for the other.
+    # Google may use free tier content to improve its products: made-up invoices only.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    gemini_paid: bool = False
+    # OpenAI is used last, and only when both of these are set.
     openai_api_key: str = ""
     openai_model: str = ""
     llm_timeout_s: float = 90
@@ -65,6 +71,9 @@ def settings() -> Settings:
     if s.seed_demo is None:
         s.seed_demo = not s.production and not s.database_url
     if s.production:
+        if s.gemini_api_key and not s.gemini_paid:
+            raise RuntimeError("Use a paid Gemini key in production and set GEMINI_PAID=true: "
+                               "Google may use free tier content to improve its products")
         if len(s.app_secret) < 32:
             raise RuntimeError("APP_SECRET must be at least 32 characters in production")
         if not s.database_url:
