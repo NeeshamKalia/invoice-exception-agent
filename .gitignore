@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+node_modules/
+.next/
+.env
+.env.local
+.devdb/
+.files/
+.models/
+*.tfstate*
+.terraform/
+.ruff_cache/
+.pytest_cache/
+next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,206 @@
+"""Three-way matching. Pure functions, no model calls: every rupee comparison happens here."""
+
+import re
+from decimal import ROUND_HALF_UP, Decimal
+from difflib import SequenceMatcher
+
+from .gst import valid_gstin
+from .models import Finding, Invoice, Line, LineMatch, MatchResult, PurchaseOrder, Refs
+
+PAISA = Decimal("0.01")
+ROUNDING = Decimal("1.00")  # invoices are commonly rounded to the nearest rupee
+
+
+def q(x: Decimal) -> Decimal:
+    return x.quantize(PAISA, ROUND_HALF_UP)
+
+
+def rupees(x: Decimal) -> str:
+    """Indian digit grouping: 1234567.5 -> ₹12,34,567.50"""
+    sign = "-" if x < 0 else ""
+    whole, frac = f"{abs(q(x)):.2f}".split(".")
+    head, tail = whole[:-3], whole[-3:]
+    groups = []
+    while head:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    return f"{sign}₹{','.join([*groups, tail])}.{frac}"
+
+
+def num(x: Decimal) -> str:
+    return f"{x.normalize():f}"
+
+
+def norm_number(value: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", value.upper())
+
+
+def _tokens(s: str) -> str:
+    return " ".join(sorted(re.findall(r"[a-z0-9.]+", s.lower())))
+
+
+def similarity(a: str, b: str) -> float:
+    return SequenceMatcher(None, _tokens(a), _tokens(b)).ratio()
+
+
+def pair_line(line: Line, po: PurchaseOrder, used: set[int]) -> int | None:
+    if line.sku:
+        for i, p in enumerate(po.lines):
+            if norm_number(p.sku) == norm_number(line.sku):
+                return i
+        return None
+    scored = sorted(
+        (
+            (similarity(line.description, p.description), i)
+            for i, p in enumerate(po.lines)
+            if i not in used and (not line.hsn or line.hsn == p.hsn)
+        ),
+        reverse=True,
+    )
+    if not scored or scored[0][0] < 0.75:
+        return None
+    if len(scored) > 1 and scored[0][0] - scored[1][0] < 0.08:
+        return None  # two PO lines look equally likely: a person decides
+    return scored[0][1]
+
+
+def match(
+    inv: Invoice,
+    refs: Refs,
+    *,
+    buyer_gstin: str,
+    tolerance_pct: Decimal = Decimal(2),
+    auto_clear_limit: Decimal = Decimal(500000),
+) -> MatchResult:
+    out: list[Finding] = []
+    rows: list[LineMatch] = []
+
+    def add(code, severity, title, detail, **kw):
+        out.append(Finding(code=code, severity=severity, title=title, detail=detail, **kw))
+
+    # Who sent it
+    if not inv.vendor_gstin or not valid_gstin(inv.vendor_gstin):
+        add("GSTIN_INVALID", "block", "Supplier GSTIN is not valid",
+            "The GSTIN is missing or fails its format or check digit.", actual=inv.vendor_gstin)
+    elif refs.vendor is None:
+        add("UNKNOWN_VENDOR", "block", "Supplier is not on record",
+            "No supplier in the vendor list has this GSTIN.", actual=inv.vendor_gstin)
+    if inv.buyer_gstin != buyer_gstin:
+        add("BUYER_GSTIN", "block", "Invoice is not addressed to us",
+            "The buyer GSTIN is missing or is not our registration.",
+            expected=buyer_gstin, actual=inv.buyer_gstin)
+
+    vendor = refs.vendor or refs.po_vendor
+    if vendor and inv.bank_account and (
+        inv.bank_account != vendor.bank_account or (inv.ifsc and inv.ifsc != vendor.ifsc)
+    ):
+        add("BANK_CHANGED", "block", "Bank details differ from our records",
+            "Call the supplier on a known number before changing any payment details.",
+            expected=f"account ending {vendor.bank_account[-4:]}",
+            actual=f"account ending {inv.bank_account[-4:]}", amount=inv.total)
+
+    # Have we seen it before
+    mine = norm_number(inv.invoice_number)
+    for past in refs.history:
+        if norm_number(past.invoice_number) == mine:
+            add("DUPLICATE", "block", "Invoice number already received",
+                f"{past.invoice_number} from this supplier is already recorded ({past.status}).",
+                expected="new invoice number", actual=inv.invoice_number, amount=inv.total)
+            break
+        if past.total == inv.total and past.invoice_date and past.invoice_date == inv.invoice_date:
+            add("DUPLICATE", "block", "Looks like an invoice already received",
+                f"{past.invoice_number} has the same supplier, date and total ({past.status}).",
+                actual=inv.invoice_number, amount=inv.total)
+            break
+
+    # Lines against the order and the receipts
+    po = refs.po
+    if po is None:
+        add("NO_PO", "block", "Purchase order not found",
+            "The invoice has no purchase order number that exists in our records.",
+            actual=inv.po_number)
+    elif refs.vendor and po.vendor_id != refs.vendor.id:
+        add("PO_VENDOR", "block", "Purchase order belongs to another supplier",
+            f"{po.number} was not issued to this supplier.",
+            expected=refs.po_vendor.name if refs.po_vendor else None, actual=refs.vendor.name)
+
+    used: set[int] = set()
+    claimed: dict[int, Decimal] = {}
+    for n, line in enumerate(inv.lines, 1):
+        i = pair_line(line, po, used) if po else None
+        p = po.lines[i] if po and i is not None else None
+        rows.append(LineMatch(
+            line=n, description=line.description, sku=p.sku if p else line.sku,
+            ordered=p.qty if p else None, received=p.received if p else None,
+            billed_before=p.billed if p else None, invoiced=line.qty,
+            po_price=p.unit_price if p else None, invoice_price=line.unit_price,
+        ))
+        if line.qty <= 0 or line.unit_price < 0:
+            add("BAD_LINE", "block", f"Line {n} has a zero or negative value",
+                "Credit lines need a credit note.", line=n, actual=num(line.qty))
+        if abs(q(line.qty * line.unit_price) - line.amount) > PAISA:
+            add("TOTAL_MATH", "block", f"Line {n} amount does not add up",
+                "Quantity times rate is not the amount shown.", line=n,
+                expected=rupees(line.qty * line.unit_price), actual=rupees(line.amount),
+                amount=abs(line.amount - q(line.qty * line.unit_price)))
+        if not po:
+            continue
+        if p is None:
+            add("UNMATCHED_LINE", "block", f"Line {n} is not on the purchase order",
+                f"Nothing on {po.number} clearly matches “{line.description}”.", line=n,
+                amount=line.amount)
+            continue
+        used.add(i)
+        over = line.unit_price - p.unit_price
+        if over > p.unit_price * tolerance_pct / 100:
+            pct = (over / p.unit_price * 100).quantize(Decimal("0.1")) if p.unit_price else None
+            add("PRICE_VARIANCE", "block", f"Line {n} costs more than agreed",
+                f"The rate is {pct}% above the order. The allowed difference is "
+                f"{num(tolerance_pct)}%.", line=n, expected=rupees(p.unit_price),
+                actual=rupees(line.unit_price), amount=q(over * line.qty))
+        claimed[i] = claimed.get(i, Decimal(0)) + line.qty
+        available = max(p.received - p.billed, Decimal(0))
+        if claimed[i] > available:
+            excess = min(claimed[i] - available, line.qty)
+            add("QTY_OVER_RECEIVED", "block", f"Line {n} bills for more than we received",
+                f"Received {num(p.received)}, already billed {num(p.billed)}, "
+                f"this invoice bills {num(claimed[i])}.", line=n,
+                expected=num(available), actual=num(claimed[i]), amount=q(excess * line.unit_price))
+        if line.gst_rate != p.gst_rate:
+            add("GST_RATE", "block", f"Line {n} uses a different GST rate",
+                "The rate is not the one on the purchase order.", line=n,
+                expected=f"{num(p.gst_rate)}%", actual=f"{num(line.gst_rate)}%",
+                amount=q(abs(line.gst_rate - p.gst_rate) * line.amount / 100))
+
+    # Totals and tax
+    taxable = sum((x.amount for x in inv.lines), Decimal(0))
+    if abs(taxable - inv.taxable) > ROUNDING:
+        add("TOTAL_MATH", "block", "Lines do not add up to the taxable value",
+            "The sum of the lines differs from the taxable value shown.",
+            expected=rupees(taxable), actual=rupees(inv.taxable), amount=abs(taxable - inv.taxable))
+    tax = q(sum((x.amount * x.gst_rate / 100 for x in inv.lines), Decimal(0)))
+    charged = inv.cgst + inv.sgst + inv.igst
+    if abs(tax - charged) > ROUNDING:
+        add("GST_MATH", "block", "GST amount is wrong",
+            "Tax worked out from the lines differs from the tax charged.",
+            expected=rupees(tax), actual=rupees(charged), amount=abs(tax - charged))
+    if inv.vendor_gstin and valid_gstin(inv.vendor_gstin) and charged:
+        intra = inv.vendor_gstin[:2] == buyer_gstin[:2]
+        wrong = inv.igst > 0 if intra else (inv.cgst > 0 or inv.sgst > 0)
+        if wrong or (intra and abs(inv.cgst - inv.sgst) > PAISA):
+            add("GST_TYPE", "block", "Wrong type of GST charged",
+                "Supplies within the state carry CGST and SGST in equal parts; supplies from "
+                "another state carry IGST.", expected="CGST + SGST" if intra else "IGST",
+                actual="IGST" if inv.igst > 0 else "CGST + SGST", amount=charged)
+    if abs(inv.taxable + charged - inv.total) > ROUNDING:
+        add("TOTAL_MATH", "block", "Invoice total does not add up",
+            "Taxable value plus GST is not the total shown.",
+            expected=rupees(inv.taxable + charged), actual=rupees(inv.total),
+            amount=abs(inv.taxable + charged - inv.total))
+    if not inv.lines:
+        add("UNREADABLE", "block", "No line items found", "Read the document and enter it by hand.")
+    if inv.total > auto_clear_limit:
+        add("HIGH_VALUE", "review", "Above the limit for automatic clearing",
+            "Invoices over this amount always need a person.",
+            expected=f"up to {rupees(auto_clear_limit)}", actual=rupees(inv.total))
+    return MatchResult(findings=out, lines=rows)

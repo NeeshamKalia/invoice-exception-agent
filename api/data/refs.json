@@ -1,0 +1,1163 @@
+{
+ "buyer": {
+  "name": "Shivalik Fabrication Pvt Ltd",
+  "gstin": "03AAZCS4821K1ZV",
+  "address": "Plot 214, Industrial Area Phase 8B, Mohali, Punjab 160071"
+ },
+ "vendors": [
+  {
+   "id": "V01",
+   "name": "Satluj Steel Traders",
+   "gstin": "03AAXFS1204M1Z0",
+   "city": "Ludhiana, Punjab",
+   "bank_account": "50100829348951",
+   "ifsc": "HDFC0001201"
+  },
+  {
+   "id": "V02",
+   "name": "Deccan Fasteners LLP",
+   "gstin": "29AAYFD7731Q1Z8",
+   "city": "Peenya, Bengaluru",
+   "bank_account": "50101658697902",
+   "ifsc": "HDFC0001202"
+  },
+  {
+   "id": "V03",
+   "name": "Konkan Paints & Coatings",
+   "gstin": "27AAWCK5519R1ZD",
+   "city": "Taloja, Navi Mumbai",
+   "bank_account": "50102488046853",
+   "ifsc": "HDFC0001203"
+  },
+  {
+   "id": "V04",
+   "name": "Aravalli Electricals",
+   "gstin": "06AAVFA9042H1Z5",
+   "city": "Faridabad, Haryana",
+   "bank_account": "50103317395804",
+   "ifsc": "HDFC0001204"
+  },
+  {
+   "id": "V05",
+   "name": "Doaba Packaging Works",
+   "gstin": "03AAUFD3368J1Z3",
+   "city": "Jalandhar, Punjab",
+   "bank_account": "50104146744755",
+   "ifsc": "HDFC0001205"
+  },
+  {
+   "id": "V06",
+   "name": "Yamuna Safety Supplies",
+   "gstin": "07AATCY6027L1ZJ",
+   "city": "Okhla, New Delhi",
+   "bank_account": "50104976093706",
+   "ifsc": "HDFC0001206"
+  }
+ ],
+ "purchase_orders": [
+  {
+   "number": "PO-2026-1001",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-SHO-8",
+     "description": "Safety shoes steel toe size 8",
+     "hsn": "6403",
+     "qty": "55",
+     "unit_price": "1334.40",
+     "gst_rate": "18",
+     "received": "55"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1002",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-STR-15",
+     "description": "PET strap 15 mm roll",
+     "hsn": "3920",
+     "qty": "14",
+     "unit_price": "1156.40",
+     "gst_rate": "18",
+     "received": "14"
+    },
+    {
+     "sku": "PKG-BUB-1M",
+     "description": "Bubble wrap 1 m x 100 m",
+     "hsn": "3921",
+     "qty": "16",
+     "unit_price": "1333.20",
+     "gst_rate": "18",
+     "received": "16"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1003",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "27",
+     "unit_price": "2182.80",
+     "gst_rate": "18",
+     "received": "27"
+    },
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "5",
+     "unit_price": "616.10",
+     "gst_rate": "18",
+     "received": "5"
+    },
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "25",
+     "unit_price": "1534.00",
+     "gst_rate": "18",
+     "received": "25"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1004",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-EPX-20",
+     "description": "Epoxy primer grey 20 L",
+     "hsn": "3208",
+     "qty": "11",
+     "unit_price": "4704.50",
+     "gst_rate": "18",
+     "received": "11"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1005",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "1422",
+     "unit_price": "3.88",
+     "gst_rate": "18",
+     "received": "1422"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1006",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "754",
+     "unit_price": "1.94",
+     "gst_rate": "18",
+     "received": "754"
+    },
+    {
+     "sku": "FST-HX-M12",
+     "description": "Hex bolt M12 x 50 zinc",
+     "hsn": "7318",
+     "qty": "452",
+     "unit_price": "14.70",
+     "gst_rate": "18",
+     "received": "452"
+    },
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "881",
+     "unit_price": "3.92",
+     "gst_rate": "18",
+     "received": "881"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1007",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "203",
+     "unit_price": "63.86",
+     "gst_rate": "18",
+     "received": "203"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1008",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-GLV-C5",
+     "description": "Cut resistant gloves level 5",
+     "hsn": "6116",
+     "qty": "25",
+     "unit_price": "325.50",
+     "gst_rate": "18",
+     "received": "25"
+    },
+    {
+     "sku": "SAF-SHO-8",
+     "description": "Safety shoes steel toe size 8",
+     "hsn": "6403",
+     "qty": "12",
+     "unit_price": "1403.90",
+     "gst_rate": "18",
+     "received": "12"
+    },
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "52",
+     "unit_price": "262.35",
+     "gst_rate": "18",
+     "received": "52"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1009",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-BUB-1M",
+     "description": "Bubble wrap 1 m x 100 m",
+     "hsn": "3921",
+     "qty": "42",
+     "unit_price": "1346.40",
+     "gst_rate": "18",
+     "received": "42"
+    },
+    {
+     "sku": "PKG-BOX-L",
+     "description": "Corrugated box 5 ply large",
+     "hsn": "4819",
+     "qty": "12",
+     "unit_price": "44.62",
+     "gst_rate": "18",
+     "received": "12"
+    },
+    {
+     "sku": "PKG-STR-15",
+     "description": "PET strap 15 mm roll",
+     "hsn": "3920",
+     "qty": "55",
+     "unit_price": "1203.60",
+     "gst_rate": "18",
+     "received": "55"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1010",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "19",
+     "unit_price": "1460.25",
+     "gst_rate": "18",
+     "received": "19"
+    },
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "22",
+     "unit_price": "591.70",
+     "gst_rate": "18",
+     "received": "22"
+    },
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "12",
+     "unit_price": "2118.60",
+     "gst_rate": "18",
+     "received": "12"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1011",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-EPX-20",
+     "description": "Epoxy primer grey 20 L",
+     "hsn": "3208",
+     "qty": "8",
+     "unit_price": "4850.00",
+     "gst_rate": "18",
+     "received": "4"
+    },
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "3208",
+     "qty": "12",
+     "unit_price": "6840.00",
+     "gst_rate": "18",
+     "received": "12"
+    },
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "8",
+     "unit_price": "845.50",
+     "gst_rate": "18",
+     "received": "8"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1012",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "3208",
+     "qty": "12",
+     "unit_price": "6984.00",
+     "gst_rate": "18",
+     "received": "7"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1013",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-HX-M12",
+     "description": "Hex bolt M12 x 50 zinc",
+     "hsn": "7318",
+     "qty": "917",
+     "unit_price": "13.58",
+     "gst_rate": "18",
+     "received": "550"
+    },
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "1247",
+     "unit_price": "2.02",
+     "gst_rate": "18",
+     "received": "1247"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1014",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-CHN-75",
+     "description": "MS channel 75 x 40",
+     "hsn": "7216",
+     "qty": "689",
+     "unit_price": "58.56",
+     "gst_rate": "18",
+     "received": "413"
+    },
+    {
+     "sku": "STL-ANG-50",
+     "description": "MS angle 50 x 50 x 6",
+     "hsn": "7216",
+     "qty": "274",
+     "unit_price": "55.10",
+     "gst_rate": "18",
+     "received": "274"
+    },
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "443",
+     "unit_price": "61.38",
+     "gst_rate": "18",
+     "received": "443"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1015",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-GLV-C5",
+     "description": "Cut resistant gloves level 5",
+     "hsn": "6116",
+     "qty": "54",
+     "unit_price": "322.40",
+     "gst_rate": "18",
+     "received": "54"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1016",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-BUB-1M",
+     "description": "Bubble wrap 1 m x 100 m",
+     "hsn": "3921",
+     "qty": "37",
+     "unit_price": "1333.20",
+     "gst_rate": "18",
+     "received": "37"
+    },
+    {
+     "sku": "PKG-BOX-L",
+     "description": "Corrugated box 5 ply large",
+     "hsn": "4819",
+     "qty": "21",
+     "unit_price": "47.84",
+     "gst_rate": "18",
+     "received": "21"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1017",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "15",
+     "unit_price": "622.20",
+     "gst_rate": "18",
+     "received": "15"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1018",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "739",
+     "unit_price": "63.24",
+     "gst_rate": "18",
+     "received": "739"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1019",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "16",
+     "unit_price": "1489.75",
+     "gst_rate": "18",
+     "received": "16"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1020",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "52",
+     "unit_price": "254.40",
+     "gst_rate": "18",
+     "received": "52"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1021",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-CHN-75",
+     "description": "MS channel 75 x 40",
+     "hsn": "7216",
+     "qty": "547",
+     "unit_price": "62.22",
+     "gst_rate": "18",
+     "received": "547"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1022",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-SHO-8",
+     "description": "Safety shoes steel toe size 8",
+     "hsn": "6403",
+     "qty": "20",
+     "unit_price": "1459.50",
+     "gst_rate": "18",
+     "received": "20"
+    },
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "41",
+     "unit_price": "267.65",
+     "gst_rate": "18",
+     "received": "41"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1023",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-BUB-1M",
+     "description": "Bubble wrap 1 m x 100 m",
+     "hsn": "3921",
+     "qty": "53",
+     "unit_price": "1306.80",
+     "gst_rate": "18",
+     "received": "53"
+    },
+    {
+     "sku": "PKG-BOX-L",
+     "description": "Corrugated box 5 ply large",
+     "hsn": "4819",
+     "qty": "49",
+     "unit_price": "45.54",
+     "gst_rate": "18",
+     "received": "49"
+    },
+    {
+     "sku": "PKG-STR-15",
+     "description": "PET strap 15 mm roll",
+     "hsn": "3920",
+     "qty": "36",
+     "unit_price": "1121.00",
+     "gst_rate": "18",
+     "received": "36"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1024",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-BOX-L",
+     "description": "Corrugated box 5 ply large",
+     "hsn": "4819",
+     "qty": "10",
+     "unit_price": "45.54",
+     "gst_rate": "18",
+     "received": "10"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1025",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "11",
+     "unit_price": "610.00",
+     "gst_rate": "18",
+     "received": "11"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1026",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "4",
+     "unit_price": "845.50",
+     "gst_rate": "18",
+     "received": "3"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1027",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "926",
+     "unit_price": "3.88",
+     "gst_rate": "18",
+     "received": "833"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1028",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-ANG-50",
+     "description": "MS angle 50 x 50 x 6",
+     "hsn": "7216",
+     "qty": "679",
+     "unit_price": "55.10",
+     "gst_rate": "18",
+     "received": "475"
+    },
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "616",
+     "unit_price": "62.62",
+     "gst_rate": "18",
+     "received": "616"
+    },
+    {
+     "sku": "STL-CHN-75",
+     "description": "MS channel 75 x 40",
+     "hsn": "7216",
+     "qty": "456",
+     "unit_price": "59.78",
+     "gst_rate": "18",
+     "received": "456"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1029",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-SHO-8",
+     "description": "Safety shoes steel toe size 8",
+     "hsn": "6403",
+     "qty": "37",
+     "unit_price": "1362.20",
+     "gst_rate": "18",
+     "received": "33"
+    },
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "38",
+     "unit_price": "251.75",
+     "gst_rate": "18",
+     "received": "38"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1030",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-GLV-C5",
+     "description": "Cut resistant gloves level 5",
+     "hsn": "6116",
+     "qty": "53",
+     "unit_price": "316.20",
+     "gst_rate": "18",
+     "received": "47"
+    },
+    {
+     "sku": "SAF-HLM-V",
+     "description": "Ventilated helmet yellow",
+     "hsn": "6506",
+     "qty": "58",
+     "unit_price": "257.05",
+     "gst_rate": "18",
+     "received": "58"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1031",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-BOX-L",
+     "description": "Corrugated box 5 ply large",
+     "hsn": "4819",
+     "qty": "13",
+     "unit_price": "47.38",
+     "gst_rate": "18",
+     "received": "13"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1032",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "10",
+     "unit_price": "1416.00",
+     "gst_rate": "18",
+     "received": "10"
+    },
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "14",
+     "unit_price": "2033.00",
+     "gst_rate": "18",
+     "received": "14"
+    },
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "6",
+     "unit_price": "591.70",
+     "gst_rate": "18",
+     "received": "6"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1033",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "3208",
+     "qty": "9",
+     "unit_price": "7488.00",
+     "gst_rate": "18",
+     "received": "9"
+    },
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "8",
+     "unit_price": "863.30",
+     "gst_rate": "18",
+     "received": "8"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1034",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "469",
+     "unit_price": "4.12",
+     "gst_rate": "18",
+     "received": "469"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1035",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-CHN-75",
+     "description": "MS channel 75 x 40",
+     "hsn": "7216",
+     "qty": "566",
+     "unit_price": "58.56",
+     "gst_rate": "18",
+     "received": "566"
+    },
+    {
+     "sku": "STL-ANG-50",
+     "description": "MS angle 50 x 50 x 6",
+     "hsn": "7216",
+     "qty": "209",
+     "unit_price": "60.90",
+     "gst_rate": "18",
+     "received": "209"
+    },
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "719",
+     "unit_price": "60.14",
+     "gst_rate": "18",
+     "received": "719"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1036",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "778",
+     "unit_price": "62.62",
+     "gst_rate": "18",
+     "received": "778"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1037",
+   "vendor_id": "V06",
+   "lines": [
+    {
+     "sku": "SAF-GLV-C5",
+     "description": "Cut resistant gloves level 5",
+     "hsn": "6116",
+     "qty": "58",
+     "unit_price": "316.20",
+     "gst_rate": "18",
+     "received": "58"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1038",
+   "vendor_id": "V05",
+   "lines": [
+    {
+     "sku": "PKG-STR-15",
+     "description": "PET strap 15 mm roll",
+     "hsn": "3920",
+     "qty": "30",
+     "unit_price": "1239.00",
+     "gst_rate": "18",
+     "received": "30"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1039",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "26",
+     "unit_price": "1445.50",
+     "gst_rate": "18",
+     "received": "26"
+    },
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "27",
+     "unit_price": "597.80",
+     "gst_rate": "18",
+     "received": "27"
+    },
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "23",
+     "unit_price": "2118.60",
+     "gst_rate": "18",
+     "received": "23"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1040",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "10",
+     "unit_price": "925.60",
+     "gst_rate": "18",
+     "received": "10"
+    },
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "3208",
+     "qty": "10",
+     "unit_price": "6840.00",
+     "gst_rate": "18",
+     "received": "10"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1041",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-HX-M12",
+     "description": "Hex bolt M12 x 50 zinc",
+     "hsn": "7318",
+     "qty": "1326",
+     "unit_price": "14.70",
+     "gst_rate": "18",
+     "received": "1326"
+    },
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "1990",
+     "unit_price": "4.16",
+     "gst_rate": "18",
+     "received": "1990"
+    },
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "624",
+     "unit_price": "2.02",
+     "gst_rate": "18",
+     "received": "624"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1042",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-HX-M12",
+     "description": "Hex bolt M12 x 50 zinc",
+     "hsn": "7318",
+     "qty": "1501",
+     "unit_price": "13.72",
+     "gst_rate": "18",
+     "received": "1501"
+    },
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "1076",
+     "unit_price": "3.92",
+     "gst_rate": "18",
+     "received": "1076"
+    },
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "354",
+     "unit_price": "1.94",
+     "gst_rate": "18",
+     "received": "354"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1046",
+   "vendor_id": "V04",
+   "lines": [
+    {
+     "sku": "ELC-CBL-25",
+     "description": "Copper cable 2.5 sq mm 90 m",
+     "hsn": "8544",
+     "qty": "15",
+     "unit_price": "2033.00",
+     "gst_rate": "18",
+     "received": "15"
+    },
+    {
+     "sku": "ELC-MCB-32",
+     "description": "MCB 32 A double pole",
+     "hsn": "8536",
+     "qty": "29",
+     "unit_price": "585.60",
+     "gst_rate": "18",
+     "received": "29"
+    },
+    {
+     "sku": "ELC-LED-50",
+     "description": "LED flood light 50 W",
+     "hsn": "9405",
+     "qty": "26",
+     "unit_price": "1475.00",
+     "gst_rate": "18",
+     "received": "26"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1047",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "9",
+     "unit_price": "907.80",
+     "gst_rate": "18",
+     "received": "9"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1048",
+   "vendor_id": "V03",
+   "lines": [
+    {
+     "sku": "PNT-EPX-20",
+     "description": "Epoxy primer grey 20 L",
+     "hsn": "3208",
+     "qty": "12",
+     "unit_price": "5092.50",
+     "gst_rate": "18",
+     "received": "12"
+    },
+    {
+     "sku": "PNT-PUR-20",
+     "description": "PU topcoat blue 20 L",
+     "hsn": "3208",
+     "qty": "11",
+     "unit_price": "6984.00",
+     "gst_rate": "18",
+     "received": "11"
+    },
+    {
+     "sku": "PNT-THN-05",
+     "description": "Epoxy thinner 5 L",
+     "hsn": "3814",
+     "qty": "4",
+     "unit_price": "881.10",
+     "gst_rate": "18",
+     "received": "4"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1049",
+   "vendor_id": "V02",
+   "lines": [
+    {
+     "sku": "FST-NT-M12",
+     "description": "Hex nut M12 zinc",
+     "hsn": "7318",
+     "qty": "722",
+     "unit_price": "4.08",
+     "gst_rate": "18",
+     "received": "722"
+    },
+    {
+     "sku": "FST-WS-M12",
+     "description": "Spring washer M12",
+     "hsn": "7318",
+     "qty": "1186",
+     "unit_price": "2.04",
+     "gst_rate": "18",
+     "received": "1186"
+    }
+   ]
+  },
+  {
+   "number": "PO-2026-1050",
+   "vendor_id": "V01",
+   "lines": [
+    {
+     "sku": "STL-MS-10",
+     "description": "MS plate 10 mm",
+     "hsn": "7208",
+     "qty": "768",
+     "unit_price": "59.52",
+     "gst_rate": "18",
+     "received": "768"
+    }
+   ]
+  }
+ ],
+ "history": [
+  {
+   "vendor_id": "V05",
+   "status": "posted",
+   "total": "726.82",
+   "invoice_number": "05/26-27/431",
+   "invoice_date": "2026-12-04"
+  },
+  {
+   "vendor_id": "V04",
+   "status": "posted",
+   "total": "54483.20",
+   "invoice_number": "04-26-27-432",
+   "invoice_date": "2026-12-05"
+  },
+  {
+   "vendor_id": "V03",
+   "status": "posted",
+   "total": "87672.11",
+   "invoice_number": "03/26-27/433",
+   "invoice_date": "2026-12-06"
+  },
+  {
+   "vendor_id": "V02",
+   "status": "posted",
+   "total": "2280.09",
+   "invoice_number": "02-26-27-434",
+   "invoice_date": "2026-12-07"
+  }
+ ]
+}

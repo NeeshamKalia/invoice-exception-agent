@@ -1,0 +1,84 @@
+"""Background processing with a Postgres queue. SKIP LOCKED lets several workers share it, and an
+expired lease means a job from a crashed worker is picked up again."""
+
+import logging
+import threading
+
+from psycopg.types.json import Jsonb
+
+from . import db
+from .models import Finding, MatchResult
+from .safety import mask
+from .workflow import process
+
+log = logging.getLogger("worker")
+MAX_ATTEMPTS = 3
+LEASE = "10 minutes"
+
+
+def claim() -> dict | None:
+    return db.one(
+        "update jobs set attempts = attempts + 1, locked_until = now() + %s::interval where id = ("
+        " select id from jobs where not done and run_after <= now() and (locked_until is null or locked_until < now())"
+        " order by id for update skip locked limit 1) returning *", LEASE)
+
+
+def work_once() -> bool:
+    job = claim()
+    if not job:
+        return False
+    iid = job["invoice_id"]
+    try:
+        db.run("update invoices set status='processing' where id=%s and status='queued'", iid)
+        process(iid)
+        db.run("update jobs set done = true, locked_until = null, last_error = null where id = %s", job["id"])
+    except Exception as e:
+        log.exception("invoice %s failed on attempt %s", iid, job["attempts"])
+        error = mask(f"{type(e).__name__}: {e}")[:500]
+        if job["attempts"] < MAX_ATTEMPTS:
+            db.run("update jobs set locked_until = null, last_error = %s, "
+                   "run_after = now() + make_interval(secs => %s) where id = %s", error,
+                   5 * 4 ** job["attempts"], job["id"])
+        else:
+            give_up(iid, job["id"], error)
+    return True
+
+
+def give_up(invoice_id: int, job_id: int, error: str) -> None:
+    """After the last attempt a person takes over. An invoice is never silently lost."""
+    result = MatchResult(lines=[], findings=[Finding(
+        code="FAILED", severity="block", title="Processing failed",
+        detail="The document could not be processed after 3 attempts. Try again, or handle it by hand.")])
+    with db.pool().connection() as c, c.transaction():
+        c.execute("update invoices set status='needs_review', match=%s where id=%s and status='processing'",
+                  (Jsonb(result.model_dump(mode="json")), invoice_id))
+        c.execute("update jobs set done=true, locked_until=null, last_error=%s where id=%s", (error, job_id))
+        db.audit(c, invoice_id, "system", "processing_failed")
+
+
+def retry(invoice_id: int, actor: str) -> bool:
+    with db.pool().connection() as c, c.transaction():
+        failed = c.execute("update invoices set status='processing', match=null where id=%s and status='needs_review' "
+                           "and match->'findings'->0->>'code' = 'FAILED'", (invoice_id,)).rowcount
+        if failed:
+            c.execute("update jobs set done=false, attempts=0, run_after=now() where invoice_id=%s", (invoice_id,))
+            db.audit(c, invoice_id, actor, "retried")
+    return bool(failed)
+
+
+def loop(stop: threading.Event) -> None:
+    while not stop.is_set():
+        try:
+            if not work_once():
+                stop.wait(1)
+        except Exception:
+            log.exception("worker loop error")
+            stop.wait(5)
+
+
+if __name__ == "__main__":
+    from .seed import prepare
+
+    logging.basicConfig(level="INFO")
+    prepare()
+    loop(threading.Event())

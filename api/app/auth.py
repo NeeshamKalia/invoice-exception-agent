@@ -1,0 +1,84 @@
+import hashlib
+import hmac
+import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+import jwt
+from fastapi import Cookie, Depends, HTTPException, Request
+
+from . import db
+from .config import settings
+
+COOKIE = "session"
+HOURS = 8
+_N = {"n": 2**14, "r": 8, "p": 5, "maxmem": 64 * 1024 * 1024}
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    return salt.hex() + "$" + hashlib.scrypt(password.encode(), salt=salt, **_N).hex()
+
+
+def check_password(password: str, stored: str) -> bool:
+    salt, digest = stored.split("$")
+    return hmac.compare_digest(hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **_N).hex(), digest)
+
+
+_DUMMY = hash_password(secrets.token_hex(16))
+
+
+def login(email: str, password: str, ip: str) -> dict:
+    keys = (f"email:{email}", f"ip:{ip}")
+    db.run("delete from login_failures where at < now() - interval '15 minutes'")
+    counts = {r["key"]: r["n"] for r in db.rows(
+        "select key, count(*) as n from login_failures where key = any(%s) group by key", list(keys))}
+    if counts.get(keys[0], 0) >= 5 or counts.get(keys[1], 0) >= 30:
+        raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
+    user = db.one("select * from users where email = %s", email)
+    # Always hash, so response time does not reveal which emails exist.
+    good = check_password(password, user["password_hash"] if user else _DUMMY)
+    if not user or not good:
+        for k in keys:
+            db.run("insert into login_failures (key) values (%s)", k)
+        raise HTTPException(401, "Email or password is wrong.")
+    db.run("delete from login_failures where key = %s", keys[0])
+    return user
+
+
+def token(user: dict) -> str:
+    now = datetime.now(UTC)
+    return jwt.encode({"sub": str(user["id"]), "iat": now, "exp": now + timedelta(hours=HOURS)},
+                      settings().app_secret, algorithm="HS256")
+
+
+def current_user(session: Annotated[str | None, Cookie()] = None) -> dict:
+    try:
+        claims = jwt.decode(session or "", settings().app_secret, algorithms=["HS256"],
+                            options={"require": ["exp", "sub"]})
+    except jwt.PyJWTError:
+        raise HTTPException(401, "Sign in to continue.") from None
+    # Role is read from the database each time, so removing access takes effect at once.
+    user = db.one("select id, email, name, role from users where id = %s", int(claims["sub"]))
+    if not user:
+        raise HTTPException(401, "Sign in to continue.")
+    return user
+
+
+User = Annotated[dict, Depends(current_user)]
+
+
+def approver(user: User) -> dict:
+    if user["role"] != "approver":
+        raise HTTPException(403, "Only an approver can do this.")
+    return user
+
+
+Approver = Annotated[dict, Depends(approver)]
+
+
+def same_site(request: Request) -> None:
+    """CSRF guard: browsers cannot add this header from another site without a CORS preflight,
+    which this API never allows."""
+    if request.method not in ("GET", "HEAD") and request.headers.get("x-requested-with") != "app":
+        raise HTTPException(403, "Request blocked.")
