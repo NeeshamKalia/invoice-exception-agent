@@ -29,12 +29,12 @@ from evals import retrieval
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 REPORTS = Path(__file__).with_name("reports")
-DOCUMENT_CODES = {"UNREADABLE", "NO_TEXT_LAYER"}  # say "a person must look", not "this is wrong"
+DOCUMENT_CODES = {"UNREADABLE", "NO_TEXT_LAYER", "BANK_MISSING"}  # say "a person must look", not "this is wrong"
 FIELDS = [f for f in Invoice.model_fields if f != "lines" and not f.startswith("printed_")]
 
 
 class ProviderRefused(Exception):
-    """The provider refuses to go on: quota used up, wrong key or unknown model. Not caught by the pipeline, so rules never fill in for a model."""
+    """The provider refuses to go on: quota used up, outage, wrong key or unknown model. Not caught by the pipeline, so rules never fill in for a model."""
 
 
 class Scored:
@@ -46,24 +46,33 @@ class Scored:
         self.gap, self.next, self.lock = 60 / per_minute, 0.0, threading.Lock()
 
     def read(self, system, pdf, schema, ctx):
-        key = hashlib.sha256(system.encode() + json.dumps(schema.model_json_schema()).encode() + pdf).hexdigest()
+        return self._saved(schema, ctx, pdf, lambda: self.inner.read(system, pdf, schema, ctx), system)
+
+    def pace(self):
+        with self.lock:
+            time.sleep(max(0, self.next - time.monotonic()))
+            self.next = time.monotonic() + self.gap
+
+    def _saved(self, schema, ctx, content: bytes, ask, system):
+        key = hashlib.sha256(system.encode() + json.dumps(schema.model_json_schema()).encode() + content).hexdigest()
         path = Path(__file__).with_name(".cache") / self.model / f"{key}.json"
         if path.exists():
             saved = json.loads(path.read_text(encoding="utf-8"))
             ctx.usage = llm.Usage(**saved["usage"])
             return schema.model_validate(saved["answer"])
         for wait in (30, 60, None):
-            with self.lock:
-                time.sleep(max(0, self.next - time.monotonic()))
-                self.next = time.monotonic() + self.gap
+            self.pace()
             try:
-                answer = self.inner.read(system, pdf, schema, ctx)
+                ctx.usage = llm.Usage()
+                answer = ask()
                 break
             except Exception as e:
                 status = getattr(e, "status_code", None)
-                if status in (400, 401, 403, 404) or (status == 429 and wait is None):
-                    raise ProviderRefused(str(e)[:300]) from e  # a bad key or model name fails every invoice
-                if status != 429:
+                outage = status == 429 or (status or 0) >= 500 or "imeout" in str(e) or "APIConnection" in str(e)
+                # Outages and bad keys say nothing about how well the model reads, so they are never scored.
+                if status in (400, 401, 403, 404) or (outage and wait is None):
+                    raise ProviderRefused(str(e)[:300]) from e
+                if not outage:
                     raise
                 time.sleep(wait)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -158,7 +167,7 @@ def main() -> int:
         results = list(ex.map(lambda c: score_case(c, data), cases))
     except ProviderRefused as e:
         ex.shutdown(cancel_futures=True)
-        print(f"The provider refused, so nothing was scored. Finished answers are saved. If this is a limit, run "
+        print(f"The provider refused, so nothing was scored. Finished answers are saved. If this is a limit or an outage, run "
               f"this again later to continue.\n{e}")
         return 2
     engines = Counter(r["engine"] for r in results)

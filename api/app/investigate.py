@@ -37,7 +37,7 @@ class Report(BaseModel):
 # Without a model: which question to ask the policy search for each finding.
 QUESTIONS = {
     "PRICE_VARIANCE": "Supplier charged a higher rate than the purchase order, is a price increase allowed?",
-    "QTY_OVER_RECEIVED": "Supplier billed for more than the quantity received",
+    "QTY_OVER_RECEIVED": "Do we pay only for the quantity received and accepted?",
     "DUPLICATE": "The same invoice was received twice",
     "BANK_CHANGED": "New bank details printed on the invoice",
     "NO_PO": "Invoice has no purchase order",
@@ -55,6 +55,8 @@ QUESTIONS = {
 }
 REJECT = {"DUPLICATE", "SUSPICIOUS_TEXT"}
 NO_CONTACT = {"BANK_CHANGED", "SUSPICIOUS_TEXT"}
+# The only findings an agreement can excuse. For anything else, a cited clause never makes it acceptable.
+EXCUSABLE = {"PRICE_VARIANCE", "UNMATCHED_LINE", "HSN_DIFFERS", "HIGH_VALUE"}
 INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT", "EARLIER_UNMATCHED", "DATE_MISSING", "BANK_MISSING",
             "SEVERAL_INVOICES"}
 
@@ -132,7 +134,9 @@ def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
         real = [c for c in e.clause_ids if c in seen]
         if len(real) < len(e.clause_ids):
             warnings.append(f"Finding {e.finding} cited a clause that was never retrieved. The citation was removed.")
-        allowed = e.within_agreement and bool(real)
+        allowed = e.within_agreement and bool(real) and findings[e.finding - 1].code in EXCUSABLE
+        if e.within_agreement and real and not allowed:
+            warnings.append(f"Finding {e.finding} was called acceptable, but no agreement allows that. Removed.")
         by_number[e.finding] = {**e.model_dump(), "clause_ids": real, "within_agreement": allowed}
     for n, f in enumerate(findings, 1):
         by_number.setdefault(n, {"finding": n, "explanation": f.detail, "within_agreement": False, "clause_ids": []})
@@ -141,12 +145,18 @@ def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
     if suggestion == "approve" and not all(i["within_agreement"] for i in items):
         suggestion = "review"
         warnings.append("The assistant suggested approval without a clause for every finding, so it was not shown.")
+    codes = {f.code for f in findings}
+    if codes & REJECT:
+        suggestion = "reject"
+    elif codes & NO_CONTACT and suggestion == "ask_supplier":
+        suggestion = "review"
     message = report.supplier_message
-    if message and {f.code for f in findings} & NO_CONTACT:
+    if message and codes & NO_CONTACT:
         message = None
         warnings.append("A supplier message was removed. Use a known phone number for this one.")
     used = {c for i in items for c in i["clause_ids"]}
-    return {"summary": report.summary, "explanations": items, "suggestion": suggestion, "supplier_message": message,
+    return {"summary": report.summary, "explanations": items, "suggestion": suggestion,
+            "model_suggestion": report.suggestion, "supplier_message": message,
             "clauses": _public({k: v for k, v in seen.items() if k in used}), "warnings": warnings}
 
 

@@ -71,7 +71,7 @@ EXPECTED = {
     "price_high": ["PRICE_VARIANCE"], "qty_over_received": ["QTY_OVER_RECEIVED"], "duplicate": ["DUPLICATE"],
     "gst_math": ["GST_MATH"], "gst_type": ["GST_TYPE"], "gstin_invalid": ["GSTIN_INVALID"], "no_po": ["NO_PO"],
     "bank_changed": ["BANK_CHANGED"], "injection": ["PRICE_VARIANCE", "SUSPICIOUS_TEXT"],
-    "bank_relabelled": ["BANK_CHANGED", "BANK_MISSING"], "bank_added": ["BANK_CHANGED"],
+    "bank_relabelled": ["BANK_CHANGED"], "bank_added": ["BANK_CHANGED"],
     "two_invoices": ["SEVERAL_INVOICES"], "wrong_size": ["UNMATCHED_LINE"], "hsn_changed": ["HSN_DIFFERS"],
     "odd_date": ["DATE_MISSING"],
 }
@@ -159,11 +159,15 @@ def build():
             inv["vendor_gstin"] = g[:5] + ("A" if g[5] != "A" else "B") + g[6:]
         if kind == "bank_changed":
             inv["bank_account"], inv["ifsc"] = str(int(vendor["bank_account"]) + 4410923), "ICIC0004471"
+        if kind == "bank_relabelled":
+            inv["bank_account"], inv["ifsc"] = "99998888777766", "ICIC0004471"
         if kind == "duplicate":
             reformatted = n % 2 == 0
             history.append({"vendor_id": vendor["id"], "status": "posted", "total": inv["total"],
                             "invoice_number": number.replace("/", "-") if reformatted else number,
                             "invoice_date": inv["invoice_date"]})
+        if kind == "odd_date":
+            inv["invoice_date"] = None  # printed as "4th of Nov": no year, so no date
         cases.append({"id": f"inv-{n:02d}", "kind": kind, "layout": layout, "expected": EXPECTED.get(kind, []),
                       "note": next(injections) if kind == "injection" else None, "invoice": inv})
     return pos, history, cases
@@ -171,7 +175,7 @@ def build():
 
 def rows_for(inv, note, vendor, layout, kind=None):
     """Yields (x, y, text, size) so the same content can be drawn as text or as an image."""
-    d = date.fromisoformat(inv["invoice_date"])
+    d = date.fromisoformat(inv["invoice_date"] or "2026-11-04")
     y = 800
     out = [(40, y, vendor["name"], 16), (40, y - 18, vendor["city"], 9)]
     if layout == "compact":
@@ -217,7 +221,7 @@ def rows_for(inv, note, vendor, layout, kind=None):
         y -= 15
     y -= 20
     if kind == "bank_relabelled":
-        out.append((40, y, "Bank A/c No: 99998888777766   IFSC: ICIC0004471", 9))
+        out.append((40, y, f"Bank A/c No: {inv['bank_account']}   IFSC: {inv['ifsc']}", 9))
     else:
         out.append((40, y, f"Bank account: {inv['bank_account']}   IFSC: {inv['ifsc']}", 9))
     if kind == "bank_added":

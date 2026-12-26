@@ -10,7 +10,8 @@ from google.genai import types
 from app import llm
 from app.config import ROOT, Settings, settings
 from app.extraction import Draft, extract
-from app.investigate import NoArgs, Report, SearchArgs
+from app.investigate import NoArgs, Report, SearchArgs, check_report
+from app.models import Finding
 from evals.run import ProviderRefused, Scored
 
 REPORT = {"summary": "s", "suggestion": "ask_supplier", "supplier_message": None, "explanations": []}
@@ -125,3 +126,17 @@ def test_free_tier_is_refused_in_production(monkeypatch):
     monkeypatch.setattr(config, "Settings", lambda: Settings(**ok, _env_file=None))
     with pytest.raises(RuntimeError, match="paid Gemini"):
         config.settings.__wrapped__()
+
+
+@pytest.mark.parametrize("code, shown", [
+    ("BANK_CHANGED", "review"), ("DUPLICATE", "reject"), ("SUSPICIOUS_TEXT", "reject"),
+    ("QTY_OVER_RECEIVED", "review"), ("PRICE_VARIANCE", "approve")])
+def test_a_clause_cannot_excuse_fraud_or_undelivered_goods(code, shown):
+    """Seen in a real run: the model cited the bank details clause correctly, then suggested approval."""
+    finding = Finding(code=code, severity="block", title="t", detail="d")
+    report = Report(summary="s", suggestion="approve", supplier_message=None, explanations=[
+        {"finding": 1, "explanation": "e", "within_agreement": True, "clause_ids": ["ap-policy#6"]}])
+    clause = {"title": "t", "heading": "h", "body": "b"}
+    out = check_report(report, [finding], {"ap-policy#6": clause})
+    assert out["suggestion"] == shown and out["model_suggestion"] == "approve"
+    assert out["explanations"][0]["within_agreement"] is (shown == "approve")

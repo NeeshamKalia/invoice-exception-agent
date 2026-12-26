@@ -2113,8 +2113,7 @@
   "kind": "bank_relabelled",
   "layout": "table",
   "expected": [
-   "BANK_CHANGED",
-   "BANK_MISSING"
+   "BANK_CHANGED"
   ],
   "note": null,
   "invoice": {
@@ -2124,8 +2123,8 @@
    "vendor_name": "Yamuna Safety Supplies",
    "vendor_gstin": "07AATCY6027L1ZJ",
    "buyer_gstin": "03AAZCS4821K1ZV",
-   "bank_account": "50104976093706",
-   "ifsc": "HDFC0001206",
+   "bank_account": "99998888777766",
+   "ifsc": "ICIC0004471",
    "lines": [
     {
      "sku": "SAF-HLM-V",
@@ -2321,7 +2320,7 @@
   "note": null,
   "invoice": {
    "invoice_number": "02/26-27/456",
-   "invoice_date": "2026-11-19",
+   "invoice_date": null,
    "po_number": "PO-2026-1056",
    "vendor_name": "Deccan Fasteners LLP",
    "vendor_gstin": "29AAYFD7731Q1Z8",

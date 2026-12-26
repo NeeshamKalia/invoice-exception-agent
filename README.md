@@ -39,16 +39,30 @@ More in [docs/architecture.md](docs/architecture.md) and [docs/security.md](docs
 
 From `uv run python -m evals.run`. The full output is in [`api/evals/reports`](api/evals/reports).
 
-**Matching, 56 synthetic invoices, fixed-rules reader (no model)**
+**Reading and matching, 56 synthetic invoices**
 
-| Measure | Result |
-|---|---|
-| Readable invoices with a problem that were cleared | 0 of 32 (95% upper bound: 11%) |
-| Correct invoices sent to a person anyway | 5 of 20 |
-| Values read correctly from text PDFs | 697 of 700 |
-| Scans read | 0 of 6, all handed to a person |
+| Measure | Gemini 3.5 Flash-Lite | Fixed rules, no model |
+|---|---|---|
+| Readable invoices with a problem that were cleared | 0 of 36 (95% upper bound: 10%) | 0 of 32 (11%) |
+| Correct invoices sent to a person anyway | 5 of 20 | 5 of 20 |
+| Values read correctly from text PDFs | 700 of 700 | 699 of 700 |
+| Scans read | 6 of 6, every value right | 0 of 6 |
 
-The rules reader was written for these layouts and the same author wrote the test invoices. These numbers show the checks work and guard against regressions. **They do not predict accuracy on real invoices.** An independent review found five kinds of bad invoice that an earlier version cleared while this table already said zero. Those are now part of the test set. Results with a model are not published yet: run the evals with a key to produce them.
+Scans still always go to a person, because there is no text to check the model against.
+
+The first Gemini run scored 99.6% on values. Its three misses were errors in the answer key, which held details that were not printed on the page (a replaced bank account and a date with no year). The key was corrected and both readers were scored again.
+
+**Explaining, 33 invoices with a problem** (`uv run python -m evals.explain`)
+
+| Measure | Gemini alone | Shown to the reviewer, after code checks |
+|---|---|---|
+| Right next step | 29 of 33 | 33 of 33 |
+| Suggested approving an invoice that must not be | 1 | 0 |
+| Cited the right clause | 34 of 35 findings | same |
+
+In one run the model cited the clause that forbids acting on new bank details, wrote that the supplier must be phoned, and still suggested approval. Code now decides which findings an agreement can excuse at all, and sends suspected fraud and repeats to rejection. That check was written after seeing these cases, so 33 of 33 shows it works on them, not that it would score the same on new ones.
+
+**What these numbers do not show.** The same author wrote the invoices, the rules and the answer keys, and the PDFs are clean. **They do not predict accuracy on real invoices.** An independent review found five kinds of bad invoice that an earlier version cleared while this table already said zero. Those are now part of the test set. Each model was scored once.
 
 **Search, 24 held-out questions**
 
@@ -75,7 +89,7 @@ Sign in as `approver@example.com` or `clerk@example.com` with `demo-only-passwor
 
 It runs without a model. To have invoices read and explained by one, copy `api/.env.example` to `api/.env` and add a key.
 
-**Gemini, free tier:** create a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY`. Gemini 3.8 Flash is used first and 3.5 Flash-Lite takes over when it is busy or out of quota. Google may use free tier content to improve its products, so send made-up invoices only. Production refuses to start with a free key.
+**Gemini, free tier:** create a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY`. Gemini 3.5 Flash-Lite is used first, because 3.8 Flash was often overloaded on the free tier when tested. 3.8 Flash takes over when Flash-Lite fails. Google may use free tier content to improve its products, so send made-up invoices only. Production refuses to start with a free key.
 
 **Claude:**
 
@@ -93,6 +107,7 @@ With Docker: `docker compose up --build`.
 cd api
 uv run pytest
 LLM_MODE=rules uv run python -m evals.run     # no model
+uv run python -m evals.explain                # the agent: right clause, right next step
 uv run python -m evals.run --limit 5          # first configured model, 5 invoices
 uv run python -m evals.run                    # all 56, paced at 5 a minute. Can cost money on a paid key.
 ```
@@ -103,7 +118,7 @@ CI runs the tests and the evals on every change, and fails if an invoice with a 
 
 ## Known limits
 
-- No real supplier invoices have been tested, and no model has been scored yet.
+- No real supplier invoices have been tested. Gemini 3.5 Flash-Lite is the only model scored; Claude and OpenAI have not been run.
 - An item described differently from the order is sent to a person, even when it is the same thing.
 - A document that cannot be read has to be handled outside the system. There is no form for typing it in.
 - Orders, receipts and suppliers come from seed data. There is no ERP import.

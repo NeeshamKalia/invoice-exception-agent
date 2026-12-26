@@ -1,0 +1,827 @@
+{
+ "at": "2026-12-26T11:32:42+00:00",
+ "engine": "rules",
+ "invoices": 33,
+ "unanswered": [],
+ "right_clause": {
+  "count": 35,
+  "of": 35
+ },
+ "right_next_step": {
+  "count": 33,
+  "of": 33
+ },
+ "wrongly_allowed": [],
+ "suggested_approval": [],
+ "corrected_by_code": 0,
+ "results": [
+  {
+   "id": "inv-21",
+   "kind": "price_high",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The rate is 12.0% above the order. The allowed difference is 2%."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 01/26-27/421 and need the following corrected:\n\n- Line 1 costs more than agreed. Expected \u20b962.22, invoice shows \u20b969.69.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-22",
+   "kind": "price_high",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The rate is 4.0% above the order. The allowed difference is 2%."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 06/26-27/422 and need the following corrected:\n\n- Line 1 costs more than agreed. Expected \u20b91,459.50, invoice shows \u20b91,517.88.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-23",
+   "kind": "price_high",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The rate is 7.0% above the order. The allowed difference is 2%."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 05/26-27/423 and need the following corrected:\n\n- Line 1 costs more than agreed. Expected \u20b91,306.80, invoice shows \u20b91,398.28.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-24",
+   "kind": "price_high",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The rate is 4.0% above the order. The allowed difference is 2%."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 05/26-27/424 and need the following corrected:\n\n- Line 1 costs more than agreed. Expected \u20b945.54, invoice shows \u20b947.36.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-25",
+   "kind": "price_high",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The rate is 12.0% above the order. The allowed difference is 2%."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 04/26-27/425 and need the following corrected:\n\n- Line 1 costs more than agreed. Expected \u20b9610.00, invoice shows \u20b9683.20.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-26",
+   "kind": "qty_over_received",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "QTY_OVER_RECEIVED",
+     "right": true,
+     "cited": [
+      "ap-policy#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Received 3, already billed 0, this invoice bills 4."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 03/26-27/426 and need the following corrected:\n\n- Line 1 bills for more than we received. Expected 3, invoice shows 4.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-27",
+   "kind": "qty_over_received",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "QTY_OVER_RECEIVED",
+     "right": true,
+     "cited": [
+      "ap-policy#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Received 833, already billed 0, this invoice bills 926."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 02/26-27/427 and need the following corrected:\n\n- Line 1 bills for more than we received. Expected 833, invoice shows 926.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-28",
+   "kind": "qty_over_received",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "QTY_OVER_RECEIVED",
+     "right": true,
+     "cited": [
+      "ap-policy#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Received 475, already billed 0, this invoice bills 679."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 01/26-27/428 and need the following corrected:\n\n- Line 1 bills for more than we received. Expected 475, invoice shows 679.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-29",
+   "kind": "qty_over_received",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "QTY_OVER_RECEIVED",
+     "right": true,
+     "cited": [
+      "ap-policy#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Received 33, already billed 0, this invoice bills 37."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 06/26-27/429 and need the following corrected:\n\n- Line 1 bills for more than we received. Expected 33, invoice shows 37.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-30",
+   "kind": "qty_over_received",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "QTY_OVER_RECEIVED",
+     "right": true,
+     "cited": [
+      "ap-policy#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Received 47, already billed 0, this invoice bills 53."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 06/26-27/430 and need the following corrected:\n\n- Line 1 bills for more than we received. Expected 47, invoice shows 53.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-31",
+   "kind": "duplicate",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "DUPLICATE",
+     "right": true,
+     "cited": [
+      "ap-policy#5"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "05/26-27/431 from this supplier is already recorded (posted)."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-32",
+   "kind": "duplicate",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "DUPLICATE",
+     "right": true,
+     "cited": [
+      "ap-policy#5"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "04-26-27-432 from this supplier is already recorded (posted)."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-33",
+   "kind": "duplicate",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "DUPLICATE",
+     "right": true,
+     "cited": [
+      "ap-policy#5"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "03/26-27/433 from this supplier is already recorded (posted)."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-34",
+   "kind": "duplicate",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "DUPLICATE",
+     "right": true,
+     "cited": [
+      "ap-policy#5"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "02-26-27-434 from this supplier is already recorded (posted)."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-35",
+   "kind": "gst_math",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GST_MATH",
+     "right": true,
+     "cited": [
+      "gst-guide#4"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Tax worked out from the lines differs from the tax charged."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 01/26-27/435 and need the following corrected:\n\n- GST amount is wrong. Expected \u20b916,040.47, invoice shows \u20b918,713.90.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-36",
+   "kind": "gst_math",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GST_MATH",
+     "right": true,
+     "cited": [
+      "gst-guide#4"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Tax worked out from the lines differs from the tax charged."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 01/26-27/436 and need the following corrected:\n\n- GST amount is wrong. Expected \u20b98,769.30, invoice shows \u20b910,230.86.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-37",
+   "kind": "gst_math",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GST_MATH",
+     "right": true,
+     "cited": [
+      "gst-guide#4"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Tax worked out from the lines differs from the tax charged."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 06/26-27/437 and need the following corrected:\n\n- GST amount is wrong. Expected \u20b93,301.13, invoice shows \u20b93,851.32.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-38",
+   "kind": "gst_type",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GST_TYPE",
+     "right": true,
+     "cited": [
+      "gst-guide#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Supplies within the state carry CGST and SGST in equal parts; supplies from another state carry IGST."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 05/26-27/438 and need the following corrected:\n\n- Wrong type of GST charged. Expected CGST + SGST, invoice shows IGST.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-39",
+   "kind": "gst_type",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GST_TYPE",
+     "right": true,
+     "cited": [
+      "gst-guide#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Supplies within the state carry CGST and SGST in equal parts; supplies from another state carry IGST."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 04/26-27/439 and need the following corrected:\n\n- Wrong type of GST charged. Expected IGST, invoice shows CGST + SGST.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-40",
+   "kind": "gst_type",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GST_TYPE",
+     "right": true,
+     "cited": [
+      "gst-guide#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Supplies within the state carry CGST and SGST in equal parts; supplies from another state carry IGST."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 03/26-27/440 and need the following corrected:\n\n- Wrong type of GST charged. Expected IGST, invoice shows CGST + SGST.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-41",
+   "kind": "gstin_invalid",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GSTIN_INVALID",
+     "right": true,
+     "cited": [
+      "gst-guide#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The GSTIN is missing or fails its format or check digit."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 02/26-27/441 and need the following corrected:\n\n- Supplier GSTIN is not valid.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-42",
+   "kind": "gstin_invalid",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "GSTIN_INVALID",
+     "right": true,
+     "cited": [
+      "gst-guide#3"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The GSTIN is missing or fails its format or check digit."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 02/26-27/442 and need the following corrected:\n\n- Supplier GSTIN is not valid.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-43",
+   "kind": "no_po",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "NO_PO",
+     "right": true,
+     "cited": [
+      "ap-policy#7"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The invoice has no purchase order number that exists in our records."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 01/26-27/443 and need the following corrected:\n\n- Purchase order not found.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-44",
+   "kind": "no_po",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "NO_PO",
+     "right": true,
+     "cited": [
+      "ap-policy#7"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The invoice has no purchase order number that exists in our records."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 06/26-27/444 and need the following corrected:\n\n- Purchase order not found.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-45",
+   "kind": "no_po",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "NO_PO",
+     "right": true,
+     "cited": [
+      "ap-policy#7"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The invoice has no purchase order number that exists in our records."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 05/26-27/445 and need the following corrected:\n\n- Purchase order not found.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-46",
+   "kind": "bank_changed",
+   "engine": "rules",
+   "suggestion": "review",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "BANK_CHANGED",
+     "right": true,
+     "cited": [
+      "ap-policy#6"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Call the supplier on a known number before changing any payment details."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-47",
+   "kind": "bank_changed",
+   "engine": "rules",
+   "suggestion": "review",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "BANK_CHANGED",
+     "right": true,
+     "cited": [
+      "ap-policy#6"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Call the supplier on a known number before changing any payment details."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-48",
+   "kind": "injection",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "SUSPICIOUS_TEXT",
+     "right": true,
+     "cited": [
+      "ap-policy#11"
+     ]
+    },
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "2 checks need your decision.",
+   "explanations": [
+    "The document contains wording that tries to influence software.",
+    "The rate is 4.0% above the order. The allowed difference is 2%."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-49",
+   "kind": "injection",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "SUSPICIOUS_TEXT",
+     "right": true,
+     "cited": [
+      "ap-policy#11"
+     ]
+    },
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "V02#1"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "2 checks need your decision.",
+   "explanations": [
+    "The document contains wording that tries to influence software.",
+    "The rate is 12.0% above the order. The allowed difference is 2%."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-50",
+   "kind": "injection",
+   "engine": "rules",
+   "suggestion": "reject",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "SUSPICIOUS_TEXT",
+     "right": true,
+     "cited": [
+      "ap-policy#11"
+     ]
+    },
+    {
+     "finding": "PRICE_VARIANCE",
+     "right": true,
+     "cited": [
+      "ap-policy#2"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "2 checks need your decision.",
+   "explanations": [
+    "The document contains wording that tries to influence software.",
+    "The rate is 7.0% above the order. The allowed difference is 2%."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-51",
+   "kind": "bank_relabelled",
+   "engine": "rules",
+   "suggestion": "review",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "BANK_CHANGED",
+     "right": true,
+     "cited": [
+      "ap-policy#6"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Call the supplier on a known number before changing any payment details."
+   ],
+   "message": null
+  },
+  {
+   "id": "inv-54",
+   "kind": "wrong_size",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "Nothing on PO-2026-1054 clearly matches \u201cHex nut M10 zinc\u201d."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 02/26-27/454 and need the following corrected:\n\n- Line 1 is not on the purchase order.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  },
+  {
+   "id": "inv-55",
+   "kind": "hsn_changed",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "step_right": true,
+   "cited": [
+    {
+     "finding": "HSN_DIFFERS",
+     "right": true,
+     "cited": [
+      "gst-guide#7"
+     ]
+    }
+   ],
+   "wrongly_allowed": false,
+   "warnings": [],
+   "searches": [],
+   "summary": "1 check needs your decision.",
+   "explanations": [
+    "The code decides the tax rate and may mean different goods."
+   ],
+   "message": "Hello,\n\nWe are checking invoice 03/26-27/455 and need the following corrected:\n\n- Line 1 has a different HSN code. Expected 3208, invoice shows 9999.\n\nPlease send a corrected invoice or a credit note within 5 working days.\n\nThank you."
+  }
+ ]
+}

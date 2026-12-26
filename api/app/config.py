@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     # Gemini's free tier covers both models, each with its own limits, so one can stand in for the other.
     # Google may use free tier content to improve its products: made-up invoices only.
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.8-flash"
-    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_model: str = "gemini-3.8-flash"
     gemini_paid: bool = False
     # OpenAI is used last, and only when both of these are set.
     openai_api_key: str = ""
