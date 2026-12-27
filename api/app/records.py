@@ -4,11 +4,12 @@ A file can add suppliers but never change the bank or phone details of one we ha
 is done, so those changes go through a phone call and a second person (see suppliers.py)."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 from psycopg.types.json import Jsonb
 
-from . import db
+from . import confirm, db
 from .gst import valid_gstin
 from .matching import norm_number
 from .spreadsheets import BadFile, day, number, read_table
@@ -21,12 +22,16 @@ class Column:
     names: tuple[str, ...]  # other headings an export may use, in lower case with only letters and digits
     example: str
     required: bool = True
+    ranked: bool = False  # several of these may be present: take the first named
 
 
 GSTIN = Column("Supplier GSTIN", ("gstin", "vendorgstin", "partygstin", "gstinofsupplier", "gstinuin"), "03AAXFS1204M1Z0")
 ORDER = Column("Order number", ("ponumber", "pono", "purchaseorder", "ordernumber", "orderno"), "PO-2026-2001")
 ITEM = Column("Item code", ("sku", "itemcode", "partnumber", "partno", "stockitem", "materialcode"), "STL-ROD-12")
-QTY = Column("Quantity", ("qty", "quantity", "orderedqty", "receivedqty", "acceptedqty"), "40")
+ORDERED = Column("Quantity", ("qty", "quantity", "orderedqty", "orderqty", "poqty"), "40")
+# An export often has ordered, received and accepted side by side. We pay for what was accepted.
+RECEIVED = Column("Quantity", ("acceptedqty", "acceptedquantity", "receivedqty", "receivedquantity", "qty", "quantity"), "40",
+                  ranked=True)
 DATE = Column("Date", ("date", "grndate", "receiptdate", "invoicedate"), "2026-12-20", required=False)
 INVOICE = Column("Invoice number", ("invoicenumber", "invoiceno", "supplierinvoiceno"), "01/26-27/501")
 
@@ -41,13 +46,13 @@ KINDS: dict[str, dict[str, Column]] = {
     "orders": {
         "po_number": ORDER, "gstin": GSTIN, "sku": ITEM,
         "description": Column("Description", ("description", "itemname", "itemdescription"), "TMT bar 12 mm"),
-        "hsn": Column("HSN", ("hsn", "hsncode", "hsnsac"), "7214"), "qty": QTY,
+        "hsn": Column("HSN", ("hsn", "hsncode", "hsnsac"), "7214"), "qty": ORDERED,
         "unit_price": Column("Rate", ("rate", "unitprice", "price", "unitrate"), "612.50"),
         "gst_rate": Column("GST %", ("gst", "gstrate", "taxrate", "gstpercent"), "18"),
     },
     "receipts": {
         "grn_number": Column("Receipt number", ("grnnumber", "grnno", "grn", "receiptnumber", "receiptnoteno"), "GRN-3001"),
-        "po_number": ORDER, "sku": ITEM, "qty": QTY, "date": DATE,
+        "po_number": ORDER, "sku": ITEM, "qty": RECEIVED, "date": DATE,
     },
     "gstr2b": {
         "gstin": GSTIN, "invoice_number": INVOICE, "date": DATE,
@@ -83,10 +88,12 @@ def _rows(kind: str, data: bytes, limit: int) -> list[tuple[int, dict]]:
     keys = [re.sub(r"[^a-z0-9]", "", h.lower()) for h in head]
     where, missing = {}, []
     for name, col in KINDS[kind].items():
-        wanted = (re.sub(r"[^a-z0-9]", "", col.label.lower()), *col.names)
-        found = next((keys.index(w) for w in wanted if w in keys), None)
-        if found is not None:
-            where[name] = found
+        wanted = dict.fromkeys((*col.names, re.sub(r"[^a-z0-9]", "", col.label.lower())))
+        found = [i for w in wanted for i, k in enumerate(keys) if k == w]
+        if len(found) > 1 and not (col.ranked and keys[found[0]] != keys[found[1]]):
+            raise BadFile(f"More than one column could be {col.label}: {', '.join(head[i][:40] for i in found)}. Keep only one.")
+        if found:
+            where[name] = found[0]
         elif col.required:
             missing.append(col.label)
     if missing:
@@ -109,6 +116,8 @@ def _need(row: dict, kind: str, *numbers: str) -> dict:
                 out[name] = day(value)
         except ValueError as e:
             raise Reject(f"{col.label} “{value[:40]}” is {e}") from None
+    if "sku" in out and not norm_number(out["sku"]):
+        raise Reject("Item code needs at least one letter A to Z or a digit")
     if "gstin" in out:
         out["gstin"] = out["gstin"].upper().replace(" ", "")
         if not valid_gstin(out["gstin"]):
@@ -116,7 +125,7 @@ def _need(row: dict, kind: str, *numbers: str) -> dict:
     return out
 
 
-def _supplier(c, r: dict, user: dict) -> str:
+def _supplier(c, r: dict, user: dict, notes: list) -> str:
     r = _need(r, "suppliers")
     account = re.sub(r"[\s-]", "", r["bank_account"])
     if not re.fullmatch(r"\d{9,18}", account):
@@ -129,17 +138,21 @@ def _supplier(c, r: dict, user: dict) -> str:
         raise Reject("Phone must have 8 to 13 digits")
     old = c.execute("select * from vendors where gstin = %s", (r["gstin"],)).fetchone()
     if not old:
-        c.execute("insert into vendors (id, name, gstin, bank_account, ifsc, phone) values (%s,%s,%s,%s,%s,%s)",
+        c.execute("insert into vendors (id, name, gstin, bank_account, ifsc, phone, confirmed) "
+                  "values (%s,%s,%s,%s,%s,%s,false)",
                   (r["gstin"], r["name"], r["gstin"], account, ifsc, r["phone"]))
+        notes.append((r["gstin"], r["name"]))
         return "added"
     if (old["bank_account"], old["ifsc"]) != (account, ifsc):
         raise Reject(f"{old['name']} has other bank details on record. A file cannot change them: use the supplier's page")
     if re.sub(r"\D", "", old["phone"] or "") != digits:
         raise Reject(f"{old['name']} has another phone number on record. A file cannot change it: use the supplier's page")
+    if not old["confirmed"]:
+        notes.append((r["gstin"], old["name"]))
     return "same"
 
 
-def _order(c, r: dict, user: dict) -> str:
+def _order(c, r: dict, user: dict, notes: list) -> str:
     r = _need(r, "orders", "qty", "unit_price", "gst_rate")
     if r["qty"] <= 0 or r["unit_price"] < 0 or not 0 <= r["gst_rate"] <= 100:
         raise Reject("Quantity, rate or GST % is out of range")
@@ -162,12 +175,12 @@ def _order(c, r: dict, user: dict) -> str:
         return "same"
     c.execute("update po_lines set description=%s, hsn=%s, qty=%s, unit_price=%s, gst_rate=%s, imported_by=%s "
               "where po_number=%s and line_no=%s", (*new, user["id"], old["po_number"], old["line_no"]))
-    db.audit(c, None, user["email"], "order_changed", order=old["po_number"], item=old["sku"],
-             qty=[str(old["qty"]), str(r["qty"])], rate=[str(old["unit_price"]), str(r["unit_price"])])
+    notes.append({"order": old["po_number"], "item": old["sku"], "qty": [str(old["qty"]), str(r["qty"])],
+                  "rate": [str(old["unit_price"]), str(r["unit_price"])]})
     return "changed"
 
 
-def _receipt(c, r: dict, user: dict) -> str:
+def _receipt(c, r: dict, user: dict, notes: list) -> str:
     r = _need(r, "receipts", "qty")
     if r["qty"] <= 0:
         raise Reject("Quantity must be more than zero")
@@ -177,7 +190,11 @@ def _receipt(c, r: dict, user: dict) -> str:
     if not line:
         raise Reject(f"{r['sku']} is not on order {r['po_number']}" if lines else f"Order {r['po_number']} is not loaded")
     key = (r["grn_number"].upper(), line["po_number"], line["sku"])
-    old = c.execute("select qty from receipts where grn_number=%s and po_number=%s and sku=%s", key).fetchone()
+    if not norm_number(key[0]):
+        raise Reject("Receipt number needs at least one letter A to Z or a digit")
+    # G-77, G 77 and G/77 are the same receipt written by different people.
+    old = c.execute("select qty from receipts where regexp_replace(grn_number, '[^A-Z0-9]', '', 'g')=%s and po_number=%s and sku=%s",
+                    (norm_number(key[0]), *key[1:])).fetchone()
     if old:
         if old["qty"] == r["qty"]:
             return "same"
@@ -189,7 +206,7 @@ def _receipt(c, r: dict, user: dict) -> str:
     return "added"
 
 
-def _gstr2b(c, r: dict, user: dict) -> str:
+def _gstr2b(c, r: dict, user: dict, notes: list) -> str:
     r = _need(r, "gstr2b", "taxable", "tax")
     key = (r["gstin"], norm_number(r["invoice_number"]))
     new = (r["invoice_number"], r.get("date"), r["taxable"], r["tax"])
@@ -224,31 +241,93 @@ def _join_split_receipts(rows: list[tuple[int, dict]]) -> list[tuple[int, dict]]
     return out
 
 
+def _groups(kind: str, rows: list[tuple[int, dict]]) -> list[list[tuple[int, dict]]]:
+    """Rows that are kept or refused together: a receipt is loaded whole or not at all."""
+    if kind != "receipts":
+        return [[r] for r in rows]
+    out: dict[str, list] = {}
+    for r in rows:
+        out.setdefault(norm_number(r[1]["grn_number"]), []).append(r)
+    return list(out.values())
+
+
+class _Partial(Exception):
+    pass
+
+
+def _load_group(c, kind: str, group: list, user: dict, out: Result, repeated: set, notes: list) -> None:
+    counts, bad, found = [], [], []
+    try:
+        with c.transaction():
+            for n, row in group:
+                try:
+                    if kind == "orders" and _line(row) in repeated:
+                        raise Reject(f"{row['sku'][:40]} is on order {row['po_number'][:40]} more than once in this file. "
+                                     "Combine the rows")
+                    with c.transaction():
+                        counts.append(LOAD[kind](c, row, user, found))
+                except Reject as e:
+                    bad.append({"row": n, "reason": str(e)})
+            if bad:
+                raise _Partial
+    except _Partial:
+        failed = {b["row"] for b in bad}
+        bad += [{"row": n, "reason": f"Not loaded, because row {min(failed)} of the same receipt was rejected"}
+                for n, _ in group if n not in failed]
+        out.rejected += sorted(bad, key=lambda b: b["row"])
+        return
+    notes += found
+    for what in counts:
+        out.count(what)
+    out.orders |= {row["po_number"].upper() for _, row in group if row.get("po_number")}
+
+
+def _line(row: dict) -> tuple[str, str]:
+    return row["po_number"].upper(), norm_number(row["sku"])
+
+
 def load(kind: str, data: bytes, filename: str, user: dict, *, save: bool, limit: int) -> dict:
-    """Checks every row. With save=False nothing is kept, so a person can look before they commit."""
+    """Checks every row. With save=False nothing is kept, so a person can look before they commit.
+    The log is written last: it is one queue for the whole system, so it must not be held while rows are checked."""
     rows = _rows(kind, data, limit)
+    repeated = {k for k, n in Counter(_line(r) for _, r in rows).items() if n > 1} if kind == "orders" else set()
     if kind == "receipts":
         rows = _join_split_receipts(rows)
-    out, checked = Result(), 0
+    out, checked, notes = Result(), 0, []
     with db.pool().connection() as c, c.transaction(force_rollback=not save):
         c.execute("select pg_advisory_xact_lock(7003)")  # two files at once must not add the same receipt twice
-        for n, row in rows:
-            try:
-                with c.transaction():
-                    out.count(LOAD[kind](c, row, user))
-                if row.get("po_number"):
-                    out.orders.add(row["po_number"].upper())
-            except Reject as e:
-                out.rejected.append({"row": n, "reason": str(e)})
-        c.execute("insert into imports (kind, filename, user_id, added, changed, same, rejected) "
-                  "values (%s,%s,%s,%s,%s,%s,%s)", (kind, filename, user["id"], out.added, out.changed, out.same,
-                                                   Jsonb(out.rejected[:200])))
-        if out.added or out.changed:
-            if kind in ("orders", "receipts"):
+        for group in _groups(kind, rows):
+            _load_group(c, kind, group, user, out, repeated, notes)
+        out.rejected.sort(key=lambda r: r["row"])
+        if save:
+            c.execute("insert into imports (kind, filename, user_id, added, changed, same, rejected) "
+                      "values (%s,%s,%s,%s,%s,%s,%s)", (kind, filename, user["id"], out.added, out.changed, out.same,
+                                                       Jsonb(out.rejected[:200])))
+            if (out.added or out.changed) and kind in ("orders", "receipts"):
                 checked = recheck(c, "upper(po_number) = any(%s)", list(out.orders))
-            elif kind == "suppliers":
+            elif out.added and kind == "suppliers":
                 checked = recheck(c, "vendor_id is null")
-        db.audit(c, None, user["email"], "records_loaded", kind=kind, file=filename, added=out.added,
-                 changed=out.changed, rejected=len(out.rejected))
+            if kind == "suppliers":
+                _ask_about_suppliers(c, notes, user)
+            else:
+                for note in notes:
+                    db.audit(c, None, user["email"], "order_changed", **note)
+            db.audit(c, None, user["email"], "records_loaded", kind=kind, file=filename, added=out.added,
+                     changed=out.changed, rejected=len(out.rejected))
     return {"saved": save, "added": out.added, "changed": out.changed, "same": out.same, "rechecked": checked,
             "rejected": out.rejected[:200], "rejected_count": len(out.rejected)}
+
+
+def _ask_about_suppliers(c, notes: list[tuple[str, str]], user: dict) -> None:
+    asked = {g for r in c.execute("select payload from confirmations where kind='suppliers' and status='waiting'")
+             for g in r["payload"]["gstins"]}
+    new = {g: name for g, name in notes if g not in asked}
+    if not new:
+        return
+    names = list(new.values())
+    more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+    rows = c.execute("select name, gstin, right(bank_account, 4) as last, ifsc, phone from vendors where gstin = any(%s) order by name",
+                     (list(new)[:5],)).fetchall()
+    text = "; ".join(f"{r['name']} (GSTIN {r['gstin']}, account ending {r['last']}, IFSC {r['ifsc']}, phone {r['phone']})" for r in rows)
+    confirm.ask(c, "suppliers", min(new), f"Add {len(names)} supplier{'s' if len(names) > 1 else ''}: {text}{more}",
+                {"gstins": list(new)}, user)

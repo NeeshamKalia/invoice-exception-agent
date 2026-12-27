@@ -1,114 +1,87 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { api, rupees, useApi, when, type Row } from "@/lib/api";
+import { plural, rupees, useApi, waited, when, type User } from "@/lib/api";
+import { Confirmations } from "./confirmations";
 import { Shell } from "./shell";
 
-const GROUPS = [
-  ["review", "To review"], ["working", "Being checked"], ["cleared", "Cleared"], ["decided", "Decided"],
-] as const;
-type Group = (typeof GROUPS)[number][0];
-type List = { items: Row[]; counts: Record<Group, number> };
-
-const EMPTY: Record<Group, string> = {
-  review: "Nothing is waiting for you. Upload an invoice to check it.",
-  working: "No invoices are being checked right now.",
-  cleared: "Invoices that pass every check appear here.",
-  decided: "Invoices you approve or reject appear here.",
+type Overview = {
+  since: string;
+  month: { checked: number; cleared: number; approved: number; rejected: number; rejected_value: string };
+  waiting: { n: number; urgent: number; oldest: string | null; value: string }; held: number;
+  found: { code: string; title: string; n: number }[];
+  bank_changes: { id: number; status: "open" | "confirmed"; invoice_id: number; vendor: string; mine: boolean }[];
+  to_export: number; loaded: Record<string, string>;
 };
 
-export default function Invoices() {
-  const [group, setGroup] = useState<Group>("review");
-  const { data, error, reload } = useApi<List>(`/invoices?group=${group}`, (d) => d.counts.working > 0);
-  const [notes, setNotes] = useState<{ text: string; bad: boolean }[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+// Titles of line problems name a line number, which means nothing across invoices.
+const NAME: Record<string, string> = {
+  PRICE_VARIANCE: "Charged more than the agreed rate", QTY_OVER_RECEIVED: "Billed for more than we received",
+  UNMATCHED_LINE: "Item not on the order", ITEM_DIFFERS: "Item described differently from the order",
+  HSN_DIFFERS: "Different HSN code", GST_RATE: "Different GST rate", TOTAL_MATH: "Amounts do not add up",
+  NOT_ON_DOCUMENT: "Value could not be confirmed", BAD_LINE: "Zero or negative line",
+};
 
-  async function upload(files: FileList | null) {
-    if (!files?.length) return;
-    setBusy(true);
-    const out: typeof notes = [];
-    for (const file of files) {
-      const body = new FormData();
-      body.append("file", file);
-      try {
-        await api("/invoices", { method: "POST", body });
-        out.push({ text: `${file.name} uploaded.`, bad: false });
-      } catch (e) {
-        out.push({ text: `${file.name}: ${(e as Error).message}`, bad: true });
-      }
-    }
-    setNotes(out);
-    setBusy(false);
-    if (input.current) input.current.value = "";
-    reload();
-  }
-
-  return (
-    <Shell>
-      <div
-        className={over ? "drop over" : "drop"}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
-      >
-        <div className="head">
-          <h1>Invoices</h1>
-          <input ref={input} id="file" type="file" accept="application/pdf" multiple className="hidden"
-            tabIndex={-1} aria-hidden="true" onChange={(e) => upload(e.target.files)} />
-          <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? "Uploading…" : "Upload PDFs"}
-          </button>
-        </div>
-        <div role="status">
-          {notes.map((n) => <p key={n.text} className={n.bad ? "error" : "good"}>{n.text}</p>)}
-        </div>
-        <div className="tabs" role="group" aria-label="Show">
-          {GROUPS.map(([key, label]) => (
-            <button key={key} aria-pressed={group === key} onClick={() => setGroup(key)}>
-              {label} <span>{data?.counts[key] ?? ""}</span>
-            </button>
-          ))}
-        </div>
-        {error && <p className="error" role="alert">{error} <button className="link" onClick={reload}>Try again</button></p>}
-        {!data && !error && <p className="quiet">Loading invoices…</p>}
-        {data?.items.length === 0 && <p className="empty">{EMPTY[group]}</p>}
-        {!!data?.items.length && (
-          <div className="scroll">
-            <table className="ledger stack">
-              <thead>
-                <tr><th>Supplier</th><th>What we found</th><th className="n">In question</th><th className="n">Invoice total</th></tr>
-              </thead>
-              <tbody>
-                {data.items.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <Link href={`/invoice/${r.id}`} className="rowlink">{r.vendor ?? r.filename}</Link>
-                      <small>{r.invoice_number ?? `Uploaded ${when(r.created_at)}`}</small>
-                    </td>
-                    <td>{summary(r)}</td>
-                    <td className="n">{group === "review" && r.at_stake ? <mark>{rupees(r.at_stake)}</mark> : null}</td>
-                    <td className="n">{rupees(r.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </Shell>
-  );
+export default function Home() {
+  return <Shell title="Home">{(user) => <Today user={user} />}</Shell>;
 }
 
-function summary(r: Row) {
-  if (r.status === "queued") return "Waiting to be checked";
-  if (r.status === "processing") return "Checking now";
-  if (r.status === "cleared") return "Agrees with the order and receipt";
-  const [first, ...rest] = r.findings;
-  const text = rest.length ? `${first}, and ${rest.length} more` : first;
-  if (r.status === "approved") return `Approved. ${text}`;
-  if (r.status === "rejected") return `Rejected. ${text}`;
-  return text;
+function Today({ user }: { user: User }) {
+  const { data: d, error } = useApi<Overview>("/overview");
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (!d) return <p className="quiet">Loading…</p>;
+  const senior = user.role !== "clerk";
+  const tasks: [string, string, string, string][] = [];
+  if (d.waiting.urgent) tasks.push(["urgent", "/invoices", `Check ${plural(d.waiting.urgent, "invoice")} for possible fraud or double payment`,
+    "Changed bank details, repeated invoices or hidden instructions"]);
+  for (const b of d.bank_changes) {
+    if (b.status === "open") tasks.push([`b${b.id}`, `/invoice/${b.invoice_id}`, `Phone ${b.vendor} about new bank details`, "Nobody has made the call yet"]);
+    else if (user.role === "approver" && !b.mine) tasks.push([`b${b.id}`, `/invoice/${b.invoice_id}`, `Confirm new bank details for ${b.vendor}`, "A colleague made the call and needs a second person"]);
+  }
+  const rest = d.waiting.n - d.waiting.urgent;
+  if (rest > 0) tasks.push(["rest", "/invoices", `Review ${plural(rest, "other invoice")}`, d.waiting.oldest ? `The oldest has waited ${waited(d.waiting.oldest).toLowerCase()}` : ""]);
+  if (senior && d.to_export) tasks.push(["export", "/reports", `Export ${plural(d.to_export, "invoice")} for Tally`, "Cleared or approved, and not exported yet"]);
+  if (senior && !d.loaded.receipts) tasks.push(["load", "/records", "Load your orders and receipts", "Invoices are checked against them"]);
+  return (
+    <>
+      <h1>{d.waiting.n ? <>{plural(d.waiting.n, "invoice")} worth {rupees(d.waiting.value)} {d.waiting.n === 1 ? "is" : "are"} waiting</> : "Nothing is waiting"}</h1>
+      <div className="columns">
+        <div>
+        <section>
+          <h2>What to do next</h2>
+          {tasks.length === 0 ? (
+            <div className="empty"><p>You are up to date.</p><Link href="/invoices" className="button">Upload invoices</Link></div>
+          ) : (
+            <ul className="tasks">
+              {tasks.map(([key, href, text, why]) => (
+                <li key={key} className={key === "urgent" ? "urgent" : undefined}><Link href={href} className="rowlink">{text}</Link><small>{why}</small></li>
+              ))}
+            </ul>
+          )}
+          {d.held > 0 && <p className="quiet"><Link href="/invoices?group=held">{plural(d.held, "invoice")} on hold</Link></p>}
+          {senior && d.loaded.receipts && <p className="quiet">Receipts were last loaded {when(d.loaded.receipts)}.</p>}
+        </section>
+        {senior && <Confirmations />}
+        </div>
+        <section>
+          <h2>Since {new Date(d.since).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</h2>
+          <div className="scroll"><table className="ledger">
+            <tbody>
+              <tr><td>Checked</td><td className="n">{d.month.checked}</td></tr>
+              <tr><td>Cleared without anyone’s time</td><td className="n">{d.month.cleared}</td></tr>
+              <tr><td>Approved by a person</td><td className="n">{d.month.approved}</td></tr>
+              <tr><td>Rejected</td><td className="n">{d.month.rejected}</td></tr>
+              <tr className="sum"><td>Value of rejected invoices</td><td className="n">{rupees(d.month.rejected_value)}</td></tr>
+            </tbody>
+          </table></div>
+          {d.found.length > 0 && <>
+            <h2 className="gap">Problems found</h2>
+            <div className="scroll"><table className="ledger">
+              <tbody>{d.found.slice(0, 7).map((f) => <tr key={f.code}><td>{NAME[f.code] ?? f.title}</td><td className="n">{f.n}</td></tr>)}</tbody>
+            </table></div>
+          </>}
+        </section>
+      </div>
+    </>
+  );
 }

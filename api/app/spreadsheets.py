@@ -4,52 +4,20 @@ and text that looks like a formula is always written as text."""
 import csv
 import io
 import re
-import zipfile
 from datetime import date, datetime
 from decimal import Decimal
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
-MAX_UNPACKED = 60 * 1024 * 1024
+from . import sheetread
+
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]")
 
 
 class BadFile(Exception):
     """The message is shown to the person who chose the file."""
-
-
-def _text(value) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, datetime):
-        return value.date().isoformat()
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    if isinstance(value, int) and not isinstance(value, bool) and abs(value) >= 10**15:
-        # Excel keeps 15 digits. A longer account number stored as a number has already lost its last ones.
-        return f"{value:.5e}"
-    return _CONTROL.sub("", str(value)).strip()
-
-
-def _from_xlsx(data: bytes, limit: int) -> list[list[str]]:
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            if sum(x.file_size for x in z.infolist()) > MAX_UNPACKED:
-                raise BadFile("This workbook is too large. Split it into smaller files.")
-        sheet = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
-        out = []
-        for row in sheet.iter_rows(max_col=40, values_only=True):
-            if any(x is not None for x in row):
-                out.append([_text(x) for x in row])
-            if len(out) > limit + 1:
-                break
-        return out
-    except BadFile:
-        raise
-    except Exception as e:
-        raise BadFile("This workbook could not be opened. Save it again as .xlsx or .csv.") from e
 
 
 def _from_csv(data: bytes, limit: int) -> list[list[str]]:
@@ -63,7 +31,7 @@ def _from_csv(data: bytes, limit: int) -> list[list[str]]:
     try:
         for row in csv.reader(io.StringIO(text), delimiter=mark):
             if any(x.strip() for x in row):
-                out.append([_text(x) for x in row[:40]])
+                out.append([sheetread.text(x) for x in row[:40]])
             if len(out) > limit + 1:
                 break
     except csv.Error as e:
@@ -73,7 +41,10 @@ def _from_csv(data: bytes, limit: int) -> list[list[str]]:
 
 def read_table(data: bytes, limit: int) -> list[list[str]]:
     if data.startswith(b"PK"):
-        rows = _from_xlsx(data, limit)
+        found = sheetread.read(data, limit)
+        if "error" in found:
+            raise BadFile(found["error"])
+        rows = found["rows"]
     elif data.startswith(b"\xd0\xcf\x11\xe0") or b"\x00" in data[:2000]:
         raise BadFile("Choose an .xlsx or .csv file. In Excel, use Save As.")
     else:
@@ -86,10 +57,11 @@ def read_table(data: bytes, limit: int) -> list[list[str]]:
 
 
 def number(value: str) -> Decimal:
-    clean = re.sub(r"[₹,\s%]", "", value)
-    if not re.fullmatch(r"-?\d{1,12}(\.\d{1,6})?", clean):
-        raise ValueError("not a number")
-    return Decimal(clean)
+    """Commas must be where Indian or Western grouping puts them: "12,5" may mean 12.5, so it is not guessed."""
+    clean = re.sub(r"[₹\s%]", "", value)
+    if not re.fullmatch(r"-?(\d{1,12}|\d{1,3}(,\d{3}){1,3}|\d{1,2}(,\d{2}){1,4},\d{3})(\.\d{1,6})?", clean):
+        raise ValueError("not a number we can read safely. Write it like 1250.50")
+    return Decimal(clean.replace(",", ""))
 
 
 def day(value: str) -> date | None:

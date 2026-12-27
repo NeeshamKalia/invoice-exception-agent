@@ -1,5 +1,6 @@
 """Files for Tally and for the auditor, and the figures on the overview page."""
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -8,10 +9,19 @@ from .matching import norm_number
 from .spreadsheets import workbook
 
 IST = timezone(timedelta(hours=5, minutes=30))
+log = logging.getLogger("audit")
 READY = "status in ('cleared','approved') and export_id is null"
 CHAIN = ("select count(*) as entries, count(*) filter (where hash is distinct from audit_hash(prev, id, invoice_id, "
-         "actor, action, detail, at)) as broken, (array_agg(hash order by id desc))[1] as seal "
+         "actor, action, detail, at)) + (select abs(entries - (select count(*) from audit_log)) "
+         "from audit_head) as broken, (array_agg(hash order by id desc))[1] as seal "
          "from (select *, lag(hash) over (order by id) as prev from audit_log) a")
+
+
+def integrity() -> dict:
+    """Also writes the count and seal to the server's log, which the database's owner cannot rewrite."""
+    chain = db.one(CHAIN)
+    log.info("audit log: %s entries, %s broken, seal %s", chain["entries"], chain["broken"], chain["seal"])
+    return chain
 
 
 def local(at: datetime | None) -> str:
@@ -94,7 +104,7 @@ def register(start: date, end: date) -> bytes:
                      r["decision_note"] or "", r["uploader"] or "", local(r["created_at"]), credit[r["id"]]])
     log = db.rows("select a.*, u.name from audit_log a left join users u on u.email = a.actor "
                   "where a.at >= %s and a.at < %s order by a.id", a, b)
-    chain = db.one(CHAIN)
+    chain = integrity()
     return workbook({
         "Invoices": (["Record", "Supplier", "Invoice no.", "Invoice date", "Total", "Problems found", "Outcome",
                       "Approved despite a problem", "Decided by", "Decided at", "Reason", "Uploaded by", "Uploaded at",

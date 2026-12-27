@@ -4,7 +4,25 @@ Milaan reads supplier invoices, compares each one with its purchase order and go
 
 It is built for Indian GST invoices. All companies and documents in this repository are made up.
 
-![An invoice with a price mismatch and a prompt injection attempt](docs/images/review.png)
+![An invoice with changed bank details: approval is locked until someone phones the supplier](docs/images/review.png)
+
+## What it does, end to end
+
+1. **Load** orders, receipts, suppliers and GSTR-2B from the Excel or CSV files an ERP exports. A preview shows what will change and why any row is refused.
+2. **Upload** invoices. Those that agree with the order and receipt clear by themselves. The rest wait, most serious first.
+3. **Decide** next to the document, with the evidence and the clause that applies. An invoice can go on hold while the supplier replies.
+4. **Export** cleared and approved invoices to Excel for import into Tally. Each goes into one file only.
+5. **Prove it**: a register for any period lists every problem, override, person and reason, and shows whether the log was altered.
+
+| Role | Can do |
+|---|---|
+| Clerk | Upload, put on hold, phone suppliers |
+| Approver | Also decide up to a personal limit, load records, export |
+| Administrator | Manage people, limits, suppliers and rules, load records, export. Cannot approve invoices. |
+
+New suppliers, supplier phone numbers, approver accounts and looser rules take effect only when a second person confirms them. Changed bank details also need a phone call to the number on record.
+
+![The home page: what to do next, and requests that need a second person](docs/images/home.png)
 
 ## The rule the design rests on
 
@@ -85,7 +103,7 @@ cd api && uv sync && uv run uvicorn app.main:app --port 8100
 cd web && pnpm install && pnpm dev      # http://localhost:3100
 ```
 
-Sign in as `approver@example.com` or `clerk@example.com` with `demo-only-password`. Sixteen sample invoices are processed on first start.
+Choose a demo account on the sign-in page, or sign in as `clerk`, `approver`, `junior` (limit ₹1,00,000) or `admin` `@example.com` with `demo-only-password`. Sixteen sample invoices are processed on first start.
 
 It runs without a model. To have invoices read and explained by one, copy `api/.env.example` to `api/.env` and add a key.
 
@@ -121,5 +139,6 @@ CI runs the tests and the evals on every change, and fails if an invoice with a 
 - No real supplier invoices have been tested. Gemini 3.5 Flash-Lite is the only model scored; Claude and OpenAI have not been run.
 - An item described differently from the order is sent to a person, even when it is the same thing.
 - A document that cannot be read has to be handled outside the system. There is no form for typing it in.
-- Orders, receipts and suppliers come from seed data. There is no ERP import.
+- Records come in as files. There is no live connection to an ERP. The export has not been tried in Tally itself.
+- There is no two-step sign-in, email or automatic deletion of old invoices.
 - The AWS configuration in [`infra`](infra) validates but has never been applied.

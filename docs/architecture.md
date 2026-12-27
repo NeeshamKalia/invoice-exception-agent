@@ -20,6 +20,12 @@
 
 **One provider's failure ends that provider's attempt.** The next provider starts from the beginning instead of continuing a half-finished conversation, because reasoning and tool history do not carry over. If all fail, reading falls back to the fixed rules, explaining falls back to a template, and otherwise a person takes over.
 
+**Three locks, always in the same order.** Imports take one (7003) so a receipt cannot be added twice. Sending invoices back to matching and handing them to a person share another (7004), so a change to our records lands either before the last look or after the invoice is waiting, never between. Writing to the log is a single queue (7002), so it is always the last thing a transaction does.
+
+**A decision names the result it is about.** The page sends back the version it was showing. If the result has changed, the approval is refused and the new result is shown.
+
+**Files from outside are opened in a separate process.** PDF text, page pictures and workbooks each have a time limit, and a memory limit on Linux. Pages are shown as pictures because built-in PDF viewers crop or fail on some devices.
+
 **The embedded database is for development only.** `DATABASE_URL` or `DB_HOST` selects a real one, and production refuses to start without it.
 
 ## Growing it

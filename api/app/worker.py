@@ -29,33 +29,37 @@ def work_once() -> bool:
         return False
     iid = job["invoice_id"]
     if job["attempts"] > MAX_ATTEMPTS:  # earlier attempts killed the process before it could report
-        give_up(iid, job["id"], "the worker stopped during every attempt")
+        give_up(iid, job, "the worker stopped during every attempt")
         return True
     try:
         db.run("update invoices set status='processing' where id=%s and status='queued'", iid)
         process(iid)
-        db.run("update jobs set done = true, locked_until = null, last_error = null where id = %s", job["id"])
+        # Only while the job is still ours: if records changed meanwhile, it was queued again and must stay queued.
+        db.run("update jobs set done = true, locked_until = null, last_error = null where id = %s and locked_until = %s",
+               job["id"], job["locked_until"])
     except Exception as e:
         log.exception("invoice %s failed on attempt %s", iid, job["attempts"])
         error = mask(f"{type(e).__name__}: {e}")[:500]
         if job["attempts"] < MAX_ATTEMPTS:
             db.run("update jobs set locked_until = null, last_error = %s, "
-                   "run_after = now() + make_interval(secs => %s) where id = %s", error,
-                   5 * 4 ** job["attempts"], job["id"])
+                   "run_after = now() + make_interval(secs => %s) where id = %s and locked_until = %s", error,
+                   5 * 4 ** job["attempts"], job["id"], job["locked_until"])
         else:
-            give_up(iid, job["id"], error)
+            give_up(iid, job, error)
     return True
 
 
-def give_up(invoice_id: int, job_id: int, error: str) -> None:
+def give_up(invoice_id: int, job: dict, error: str) -> None:
     """After the last attempt a person takes over. An invoice is never silently lost."""
     result = MatchResult(lines=[], findings=[Finding(
         code="FAILED", severity="block", title="Processing failed",
         detail="The document could not be processed after 3 attempts. Try again, or handle it by hand.")])
     with db.pool().connection() as c, c.transaction():
+        if not c.execute("update jobs set done=true, locked_until=null, last_error=%s where id=%s and locked_until=%s",
+                         (error, job["id"], job["locked_until"])).rowcount:
+            return
         c.execute("update invoices set status='needs_review', priority=1, match=%s where id=%s and status='processing'",
                   (Jsonb(result.model_dump(mode="json")), invoice_id))
-        c.execute("update jobs set done=true, locked_until=null, last_error=%s where id=%s", (error, job_id))
         db.audit(c, invoice_id, "system", "processing_failed")
 
 

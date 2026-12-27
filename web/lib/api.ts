@@ -20,8 +20,19 @@ export type Status = "queued" | "processing" | "needs_review" | "cleared" | "app
 export type Row = {
   id: number; status: Status; filename: string; invoice_number: string | null; po_number: string | null;
   vendor: string | null; total: string | null; at_stake: string | null; findings: string[]; created_at: string;
+  priority: number; hold_reason: string | null;
+};
+export type BankChange = {
+  id: number; status: "open" | "confirmed" | "approved" | "rejected"; invoice_id: number; vendor: string;
+  bank_account: string; ifsc: string; old_account: string; old_ifsc: string; vendor_phone: string | null;
+  phone: string | null; person: string | null; note: string | null; requester: string; caller: string | null; phone_changed_at: string | null;
+  called_at: string | null; closer: string | null; closed_at: string | null;
+  can_call: boolean; can_close: boolean; is_caller: boolean;
 };
 export type Detail = {
+  version: string; priority: number; created_at: string; decided_at: string | null; export_id: number | null; vendor_phone: string | null;
+  hold_reason: string | null; held_at: string | null; holder: string | null; bank_change: BankChange | null;
+  in_gstr2b: "matches" | "missing" | "tax differs" | "not loaded"; blocked: string | null; approvers: string[]; can_retry: boolean;
   id: number; status: Status; filename: string; vendor: string | null; invoice_number: string | null;
   invoice_date: string | null; po_number: string | null; total: string | null; engine: string | null;
   uploader: string | null; decider: string | null; decision_note: string | null;
@@ -31,7 +42,10 @@ export type Detail = {
   usage: { calls: number; cost: string | null; ms: number | null };
   can_decide: boolean; can_approve: boolean;
 };
-export type User = { name: string; role: "clerk" | "approver"; models: string[] };
+export type Role = "clerk" | "approver" | "admin";
+export type User = {
+  id: number; name: string; email: string; role: Role; approval_limit: string | null; must_change_password: boolean; models: string[];
+};
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -44,13 +58,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     throw new ApiError("Could not reach the server. Check your connection and try again.", 0);
   }
-  if (res.status === 401 && path !== "/login") window.location.assign("/login");
+  if (res.status === 401 && path !== "/login" && path !== "/password") window.location.assign("/login");
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new ApiError(typeof body?.detail === "string" ? body.detail : "Something went wrong on the server. Try again.", res.status);
   }
   return res.json();
 }
+
+export const send = <T,>(path: string, file: File) => {
+  const body = new FormData();
+  body.append("file", file);
+  return api<T>(path, { method: "POST", body });
+};
 
 export const post = <T,>(path: string, body: unknown) =>
   api<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -80,6 +100,12 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 export const rupees = (v: string | null | undefined) => (v == null ? "" : money.format(Number(v)));
 export const qty = (v: string | null | undefined) => (v == null ? "" : Number(v).toLocaleString("en-IN"));
 export const when = (v: string) =>
-  new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 export const day = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
+export const waited = (v: string) => {
+  const hours = (Date.now() - new Date(v).getTime()) / 36e5;
+  return hours < 1 ? "Just now" : hours < 24 ? plural(Math.floor(hours), "hour") : plural(Math.floor(hours / 24), "day");
+};

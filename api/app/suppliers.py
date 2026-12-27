@@ -1,7 +1,7 @@
 """Bank changes. New details are used only after someone phones the supplier on the number we already had and a
 different person approves. Until then every invoice showing them is locked."""
 
-from . import db
+from . import confirm, db
 from .workflow import Conflict, recheck
 
 OPEN = "('open','confirmed')"
@@ -63,19 +63,21 @@ def close(change_id: int, user: dict, *, approve: bool) -> int:
             raise Conflict("You made the call, so a different person has to approve the change.")
         c.execute("update bank_changes set status=%s, closed_by=%s, closed_at=now() where id=%s",
                   ("approved" if approve else "rejected", user["id"], change_id))
+        checked = 0
+        if approve:
+            c.execute("update vendors set bank_account=%s, ifsc=%s where id=%s",
+                      (row["bank_account"], row["ifsc"], row["vendor_id"]))
+            checked = recheck(c, "vendor_id = %s", row["vendor_id"])
         db.audit(c, row["invoice_id"], user["email"], "bank_change_approved" if approve else "bank_change_rejected",
                  supplier=row["vendor_id"], account="ending " + row["bank_account"][-4:])
-        if not approve:
-            return 0
-        c.execute("update vendors set bank_account=%s, ifsc=%s where id=%s",
-                  (row["bank_account"], row["ifsc"], row["vendor_id"]))
-        return recheck(c, "vendor_id = %s", row["vendor_id"])
+        return checked
 
 
 def set_phone(vendor_id: str, phone: str, user: dict) -> None:
     with db.pool().connection() as c, c.transaction():
-        old = c.execute("select phone from vendors where id = %s for update", (vendor_id,)).fetchone()
+        old = c.execute("select name, phone from vendors where id = %s for update", (vendor_id,)).fetchone()
         if not old:
             raise Conflict("This supplier does not exist.")
-        c.execute("update vendors set phone=%s, phone_changed_at=now() where id=%s", (phone, vendor_id))
-        db.audit(c, None, user["email"], "supplier_phone_changed", supplier=vendor_id, was=old["phone"], now=phone)
+        # This number is what stops a false bank change, so one person cannot replace it.
+        confirm.ask(c, "phone", vendor_id, f"Change the phone number for {old['name']} from {old['phone'] or 'none'} to {phone}",
+                    {"phone": phone}, user)

@@ -114,21 +114,26 @@ create table if not exists exports (
 
 -- Each entry carries a hash of itself and the one before, so a changed or missing entry breaks the chain
 -- even for someone who can switch the trigger off.
-alter table audit_log add column if not exists hash text;
 create or replace function audit_hash(prev text, id bigint, invoice_id bigint, actor text, action text, detail jsonb,
   at timestamptz) returns text language sql immutable as
 $$ select encode(sha256(convert_to(jsonb_build_array(prev, id, invoice_id, actor, action, detail,
      extract(epoch from at))::text, 'UTF8')), 'hex') $$;
+-- The number of entries and the last hash are also kept apart, so that removing the newest entries shows. Someone who owns
+-- the database could change both, so every register and the server's own log carry them outside it as well.
+create table if not exists audit_head (only_row boolean primary key default true check (only_row), entries bigint not null, hash text);
 create or replace function audit_chain() returns trigger language plpgsql as
 $$ begin
   perform pg_advisory_xact_lock(7002);  -- one entry at a time, so ids and hashes are in the same order
   new.id := nextval('audit_log_id_seq');
-  new.hash := audit_hash((select a.hash from audit_log a order by a.id desc limit 1),
-                         new.id, new.invoice_id, new.actor, new.action, new.detail, new.at);
+  new.hash := audit_hash((select h.hash from audit_head h), new.id, new.invoice_id, new.actor, new.action, new.detail, new.at);
+  update audit_head set entries = entries + 1, hash = new.hash;
   return new;
 end $$;
+-- Hashes older entries once, when the column is first added. Running it again would hide a change.
 do $$ declare r record; prev text; begin
-  if exists (select 1 from audit_log where hash is null) then
+  if not exists (select 1 from information_schema.columns where table_schema = current_schema()
+                 and table_name = 'audit_log' and column_name = 'hash') then
+    alter table audit_log add column hash text;
     alter table audit_log disable trigger audit_no_change;
     for r in select * from audit_log order by id loop
       prev := audit_hash(prev, r.id, r.invoice_id, r.actor, r.action, r.detail, r.at);
@@ -137,5 +142,16 @@ do $$ declare r record; prev text; begin
     alter table audit_log enable trigger audit_no_change;
   end if;
 end $$;
+insert into audit_head (entries, hash) select count(*), (select hash from audit_log order by id desc limit 1) from audit_log
+  on conflict do nothing;
 drop trigger if exists audit_add on audit_log;
 create trigger audit_add before insert on audit_log for each row execute function audit_chain();
+
+alter table vendors add column if not exists confirmed boolean not null default true;
+create table if not exists confirmations (
+  id bigserial primary key, kind text not null check (kind in ('phone','suppliers','access','password','rules')),
+  subject text not null, summary text not null, payload jsonb not null,
+  requested_by bigint not null references users(id), requested_at timestamptz not null default now(),
+  status text not null default 'waiting' check (status in ('waiting','confirmed','refused','replaced')),
+  closed_by bigint references users(id), closed_at timestamptz
+);

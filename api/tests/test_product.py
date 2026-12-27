@@ -20,6 +20,12 @@ def load(c, kind, text, save=True, name="f.csv"):
     return c.post(f"/api/imports/{kind}?save={str(save).lower()}", files={"file": (name, data)})
 
 
+def agree(c, approve=True):
+    """Answers the newest request that waits for a second person."""
+    items = c.get("/api/confirmations").json()["items"]
+    return c.post(f"/api/confirmations/{items[-1]['id']}", json={"approve": approve})
+
+
 def drain():
     while worker.work_once():
         pass
@@ -165,6 +171,9 @@ def test_swapping_the_phone_number_during_a_check_stops_it(as_user, bank):
     path = f"/api/suppliers/{vendor['id']}/phone"
     assert as_user("approver").post(path, json={"phone": "0999 999 9999"}).status_code == 403
     assert as_user("admin").post(path, json={"phone": "0999 999 9999"}).status_code == 200
+    assert agree(as_user("admin")).status_code == 409  # not the person who asked
+    assert db.one("select phone from vendors where id=%s", vendor["id"])["phone"] == vendor["phone"]
+    assert agree(as_user("approver")).status_code == 200
     r = as_user("clerk").post(f"/api/bank-changes/{change}/call", json={"person": "Someone", "confirmed": True})
     assert r.status_code == 409 and "phone number was changed" in r.json()["detail"]
 
@@ -178,7 +187,7 @@ def test_approval_limit(as_user, send):  # noqa: F811
     c = as_user("junior")
     d = c.get(f"/api/invoices/{iid}").json()
     assert d["can_decide"] and not d["can_approve"] and "Vikram" in d["approvers"] and "Meher" not in d["approvers"]
-    body = {"action": "approve", "note": "looks right"}
+    body = {"action": "approve", "note": "looks right", "seen": d["version"]}
     assert c.post(f"/api/invoices/{iid}/decision", json=body).status_code == 409
     db.run("update users set approval_limit=%s where email='junior@example.com'", total)
     assert c.post(f"/api/invoices/{iid}/decision", json=body).status_code == 200
@@ -186,7 +195,7 @@ def test_approval_limit(as_user, send):  # noqa: F811
 
 def test_a_new_person_must_choose_a_password_and_losing_access_is_immediate(as_user):
     admin = as_user("admin")
-    r = admin.post("/api/users", json={"email": "New@example.com", "name": "New Person", "role": "clerk"}).json()
+    r = admin.post("/api/users", json={"email": "New@example.com", "name": "New Person", "role": "clerk", "approval_limit": None}).json()
     admin.cookies.clear()
     assert admin.post("/api/login", json={"email": "new@example.com", "password": r["password"]}).status_code == 200
     assert admin.get("/api/invoices").status_code == 403
@@ -199,7 +208,7 @@ def test_a_new_person_must_choose_a_password_and_losing_access_is_immediate(as_u
     admin.cookies.set("session", old)
     admin.cookies.clear()
     assert admin.get("/api/invoices", headers={"cookie": f"session={old}"}).status_code == 401
-    as_user("admin").post(f"/api/users/{r['id']}", json={"role": "clerk", "active": False})
+    as_user("admin").post(f"/api/users/{r['id']}", json={"role": "clerk", "active": False, "approval_limit": None})
     admin.cookies.clear()
     assert admin.get("/api/invoices", headers={"cookie": f"session={mine}"}).status_code == 401
     assert admin.post("/api/login", json={"email": "new@example.com", "password": new["new"]}).status_code == 401
@@ -212,7 +221,7 @@ def test_admin_pages_are_for_admins_and_nobody_changes_their_own_access(as_user)
         assert c.post("/api/settings", json={"price_tolerance_pct": 9, "auto_clear_limit": 1}).status_code == 403
     c = as_user("admin")
     me = c.get("/api/me").json()["id"]
-    assert c.post(f"/api/users/{me}", json={"role": "approver", "active": True}).status_code == 409
+    assert c.post(f"/api/users/{me}", json={"role": "approver", "active": True, "approval_limit": None}).status_code == 409
     assert c.post("/api/invoices/1/decision", json={"action": "approve", "note": "let me in"}).status_code == 403
     for path in ("/api/imports", "/api/exports", "/api/integrity", "/api/register?start=2026-12-01&end=2026-12-31"):
         assert as_user("clerk").get(path).status_code == 403, path
@@ -225,7 +234,9 @@ def test_automatic_clearing_limit_can_be_lowered(as_user, send):  # noqa: F811
         iid = send("inv-06", invoice_number="SMALL/1", invoice_date="2026-12-24")
         assert "HIGH_VALUE" in state(iid)[1]
     finally:
-        as_user("admin").post("/api/settings", json={"price_tolerance_pct": 2, "auto_clear_limit": 500000})
+        r = as_user("admin").post("/api/settings", json={"price_tolerance_pct": 2, "auto_clear_limit": 500000})
+        assert r.json()["waiting"] and db.rules()["auto_clear_limit"] == 1  # looser rules need a second person
+        assert agree(as_user("approver")).status_code == 200 and db.rules()["auto_clear_limit"] == 500000
 
 
 # Daily work

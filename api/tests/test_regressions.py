@@ -40,7 +40,9 @@ def state(iid):
 
 
 def decide(as_user, iid, action="approve", note="checked by phone"):
-    return as_user("approver").post(f"/api/invoices/{iid}/decision", json={"action": action, "note": note})
+    c = as_user("approver")
+    seen = c.get(f"/api/invoices/{iid}").json()["version"]
+    return c.post(f"/api/invoices/{iid}/decision", json={"action": action, "note": note, "seen": seen})
 
 
 def retotal(inv):
@@ -170,10 +172,11 @@ def test_many_decisions_at_once_do_not_exhaust_connections(as_user, client):
                                         "where status='needs_review' and u.role='clerk' limit 12")]
     assert len(waiting) >= 8
     url = "/api/invoices/{}/decision"
-    with ThreadPoolExecutor(12) as ex:
-        codes = list(ex.map(lambda i: c.post(url.format(i), json={"action": "reject", "note": "bulk test"}).status_code,
-                            waiting))
-    assert set(codes) == {200}
+    seen = {i: c.get(f"/api/invoices/{i}").json()["version"] for i in waiting}
+    with ThreadPoolExecutor(12) as ex:  # approving takes the longer path: it matches again
+        codes = list(ex.map(lambda i: c.post(url.format(i), json={"action": "approve", "note": "bulk test", "seen": seen[i]})
+                            .status_code, waiting))
+    assert set(codes) <= {200, 409} and 200 in codes
 
 
 def test_slow_pdf_is_stopped(monkeypatch):

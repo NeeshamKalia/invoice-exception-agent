@@ -9,9 +9,9 @@ from .models import Finding, Invoice, Line, LineMatch, MatchResult, PurchaseOrde
 
 PAISA = Decimal("0.01")
 # 0 may be fraud or a double payment, 1 is wrong money or goods, 2 needs a look. Decides what is shown first.
-PRIORITY = {"BANK_CHANGED": 0, "SUSPICIOUS_TEXT": 0, "DUPLICATE": 0, "OWN_RECORDS": 0} | dict.fromkeys(
+PRIORITY = {"BANK_CHANGED": 0, "SUSPICIOUS_TEXT": 0, "DUPLICATE": 0, "OWN_RECORDS": 0, "NEW_SUPPLIER": 0} | dict.fromkeys(
     ("NO_TEXT_LAYER", "HIGH_VALUE", "DATE_MISSING", "BANK_MISSING", "EARLIER_UNMATCHED", "HSN_DIFFERS",
-     "ITEM_DIFFERS", "UNMATCHED_LINE", "NOT_ON_DOCUMENT"), 2)
+     "ITEM_DIFFERS", "UNMATCHED_LINE", "NOT_ON_DOCUMENT", "RECORDS_LIMIT", "ON_HOLD"), 2)
 ROUNDING = Decimal("1.00")  # invoices are commonly rounded to the nearest rupee
 
 
@@ -57,7 +57,7 @@ def similarity(a: str, b: str) -> float:
 
 
 def pair_line(line: Line, po: PurchaseOrder, used: set[int]) -> int | None:
-    if line.sku:
+    if line.sku and norm_number(line.sku):
         for i, p in enumerate(po.lines):
             if norm_number(p.sku) == norm_number(line.sku):
                 return i
@@ -107,6 +107,9 @@ def match(
         add("DATE_MISSING", "review", "Invoice date is missing or unclear",
             "Without a date we cannot fully check for repeats. Read it from the document.")
     vendor = refs.vendor or refs.po_vendor
+    if vendor and not vendor.confirmed:
+        add("NEW_SUPPLIER", "block", "Supplier is waiting for a second person",
+            f"{vendor.name} was added from a file and nobody else has confirmed it yet.")
     if vendor:
         accounts = {x for x in [inv.bank_account, *inv.printed_accounts] if x} - {vendor.bank_account}
         codes = {x for x in [inv.ifsc, *inv.printed_ifsc] if x} - {vendor.ifsc}
@@ -150,6 +153,10 @@ def match(
     if refs.own_records:
         add("OWN_RECORDS", "review", "The same person loaded the order and the invoice",
             "Whoever loads an order or receipt cannot have their own invoice cleared against it without a second person.")
+    if refs.loader_limit is not None and inv.total > refs.loader_limit:
+        add("RECORDS_LIMIT", "review", "The order was loaded by someone with a lower limit",
+            "Whoever loaded the order or receipt cannot approve this much, so another person has to look.",
+            expected=f"up to {rupees(refs.loader_limit)}", actual=rupees(inv.total))
     if po and po.unplaced:
         add("EARLIER_UNMATCHED", "review", "An earlier invoice on this order has an unmatched item",
             f"Check that {', '.join(po.unplaced[:3])} did not already bill these goods under another name.")
@@ -207,6 +214,11 @@ def match(
                 f"Received {num(p.received)}, already billed {num(p.billed)}, "
                 f"this invoice bills {num(claimed[i])}.", line=n,
                 expected=num(available), actual=num(claimed[i]), amount=q(excess * line.unit_price))
+        if p.received > p.qty and claimed[i] <= available and p.billed + claimed[i] > p.qty:
+            add("OVER_ORDERED", "block", f"Line {n} bills for more than we ordered",
+                f"Receipts show {num(p.received)}, but only {num(p.qty)} were ordered. A receipt may be recorded twice.",
+                line=n, expected=num(p.qty), actual=num(p.billed + claimed[i]),
+                amount=q((p.billed + claimed[i] - p.qty) * line.unit_price))
         if line.gst_rate != p.gst_rate:
             add("GST_RATE", "block", f"Line {n} uses a different GST rate",
                 "The rate is not the one on the purchase order.", line=n,
@@ -244,4 +256,6 @@ def match(
         add("HIGH_VALUE", "review", "Above the limit for automatic clearing",
             "Invoices over this amount always need a person.",
             expected=f"up to {rupees(auto_clear_limit)}", actual=rupees(inv.total))
+    if refs.held:
+        add("ON_HOLD", "review", "On hold", "A person put this invoice on hold, so it cannot clear by itself.")
     return MatchResult(findings=out, lines=rows)

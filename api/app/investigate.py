@@ -58,7 +58,7 @@ NO_CONTACT = {"BANK_CHANGED", "SUSPICIOUS_TEXT"}
 # The only findings an agreement can excuse. For anything else, a cited clause never makes it acceptable.
 EXCUSABLE = {"PRICE_VARIANCE", "UNMATCHED_LINE", "HSN_DIFFERS", "HIGH_VALUE"}
 INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT", "EARLIER_UNMATCHED", "DATE_MISSING", "BANK_MISSING",
-            "SEVERAL_INVOICES", "OWN_RECORDS"}
+            "SEVERAL_INVOICES", "OWN_RECORDS", "NEW_SUPPLIER", "RECORDS_LIMIT", "ON_HOLD"}
 
 
 def _message(inv: Invoice, findings: list[Finding]) -> str:

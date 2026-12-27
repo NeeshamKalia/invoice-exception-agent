@@ -2,7 +2,7 @@
 
 ## Who might attack this
 
-Someone sending a false invoice, by email or through a clerk. They control everything in the PDF. A second concern is an employee approving their own invoice.
+Someone sending a false invoice, by email or through a clerk. They control everything in the PDF. The other is one employee acting alone, whatever their role. The aim is that paying a false invoice always takes two people inside the company.
 
 ## Controls
 
@@ -12,13 +12,16 @@ Someone sending a false invoice, by email or through a clerk. They control every
 | The model invents or alters a value | Numbers, tax ids, order number and bank details must appear in the PDF text |
 | The model leaves something out | Code collects every account number and IFSC in the text and compares them all. More than one invoice in a file is a finding. |
 | The model invents a clause | Citations not retrieved in the same run are removed, and an approval suggestion without them is not shown |
-| Changed bank details | Always a finding. No supplier message is drafted, because the contact details may be false too. |
-| Self-approval | The uploader cannot decide, and only approvers can |
+| Changed bank details | Approval is locked. Someone phones the number on record, and a different approver confirms. No supplier message is drafted, because the contact details may be false too. |
+| Self-approval | The uploader cannot decide. Whoever loaded the order or receipt cannot approve either. Approvers have limits, and loading records does not get around them. |
+| One dishonest administrator | A second person confirms new suppliers, phone numbers, approver and administrator accounts, their password resets, higher limits and looser rules. That person receives the temporary password. Taking access away is immediate. |
+| False or repeated records | Files cannot change bank or phone details. Receipts load whole and once. Unclear columns and numbers are refused, not guessed. |
+| Approving something not seen | The decision carries the version of the result on the screen |
 | Two people deciding at once | Lock plus a status check. Exactly one succeeds. |
-| Editing history | A trigger blocks changes to `audit_log`. A database owner could still disable the trigger. |
+| Editing history | A trigger blocks changes to `audit_log`, and each entry is sealed with the one before. A database owner could rebuild the whole chain, so the seal and count are also in every downloaded register and in the server log. |
 | Password guessing | scrypt, 5 failures per email and 30 per address in 15 minutes |
 | Request forgery | `SameSite=Strict` cookie plus a required header, and no CORS |
-| Hostile files | Bodies over the limit are refused before parsing. PDFs are opened in a separate process with a 20-second limit (and a memory limit on Linux). Page limit, files stored under their hash, client names never used as paths |
+| Hostile files | Bodies over the limit are refused before parsing. PDFs and workbooks are opened in separate processes with time limits (and memory limits on Linux). Workbooks are measured before they are unpacked. Exported text is never a formula. Page limit, files stored under their hash, client names never used as paths |
 | Leaks through logs and traces | GSTIN, PAN, account, IFSC, email and phone patterns are masked. Bank details are left out of the explain step. |
 
 ## What leaves the system
@@ -37,6 +40,27 @@ An independent review of the first version reproduced twelve defects. The five m
 
 The others were an invoice stuck after a failed decision, approval on outdated numbers, exhausted database connections, slow PDFs blocking the worker, large uploads accepted before sign-in, production checks skipped by a typo in `APP_ENV`, and eval figures that flattered the system. All are fixed, and each has a test in `tests/test_regressions.py` or a change in `evals/`.
 
+## What the second review found
+
+A second independent review covered imports, bank checks, limits, exports and the log. It reported seventeen points. The most serious:
+
+1. An approver could load an order and receipt so that an invoice above their limit cleared by itself
+2. An administrator alone could change a supplier's phone number and create an approver
+3. The ordered quantity could be loaded as the received quantity
+4. One receipt written three ways counted three times
+5. An invoice on hold could still clear
+6. Goods could be billed twice if the order number was written differently
+7. An approval could apply to problems the approver had not seen
+8. Retrying a failed invoice removed its warnings
+
+While fixing these, one more came up: an administrator could add a false supplier with its own order and receipt. The rest were a deadlock, connection exhaustion, a stranded job, wrongly read numbers, workbooks that exhaust memory, and gaps in the log's tamper check. All are fixed, with tests in `tests/test_controls.py`. Nobody independent has reviewed the fixes.
+
+## What remains possible
+
+- Two people working together, such as a clerk who invents the phone call and an approver who confirms it.
+- An administrator can reset a clerk's password and act as that clerk. They still need a second person to release money to a new account.
+- Anyone who can run commands on the server, including `python -m app.users`, or who owns the database.
+
 ## Not done
 
-No penetration test, single sign-on, second factor, malware scanning or session revocation before the 8-hour expiry. The first setup of production users is a command, `python -m app.users`.
+No penetration test, single sign-on, second factor or malware scanning. Changing a password or losing access ends every session at once. The first production users are created with a command, `python -m app.users`.

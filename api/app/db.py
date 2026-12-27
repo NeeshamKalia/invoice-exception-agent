@@ -61,10 +61,12 @@ def run(sql: str, *args) -> int:
         return c.execute(sql, args).rowcount
 
 
-def rules() -> dict:
+def rules(conn=None) -> dict:
     """Limits an administrator can change. The environment gives the starting values."""
     s = settings()
-    saved = {r["key"]: r["value"] for r in rows("select key, value from rules")}
+    sql = "select key, value from rules"
+    # Callers that hold a connection pass it: asking the pool for a second one can stall everybody.
+    saved = {r["key"]: r["value"] for r in (conn.execute(sql) if conn else rows(sql))}
     return {k: saved.get(k, getattr(s, k)) for k in ("price_tolerance_pct", "auto_clear_limit")}
 
 

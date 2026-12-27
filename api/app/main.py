@@ -1,18 +1,18 @@
 import json
 import logging
-import secrets
 import threading
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth, db, llm, records, reports, storage, suppliers, worker, workflow
+from . import auth, confirm, db, llm, pdfimage, records, reports, storage, suppliers, worker, workflow
 from .config import ROOT, settings
+from .matching import num, rupees
 from .safety import mask
 from .seed import prepare, submit
 from .spreadsheets import BadFile
@@ -93,7 +93,7 @@ async def headers(request: Request, call_next):
 @app.get("/api/health")
 def health():
     db.one("select 1 as ok")
-    return {"ok": True}
+    return {"ok": True, "demo": bool(settings().seed_demo)}
 
 
 class Login(BaseModel):
@@ -212,7 +212,7 @@ def _invoice(invoice_id: int) -> dict:
     return row
 
 
-BANK = ("select b.*, v.name as vendor, v.phone as vendor_phone, v.bank_account as old_account, v.ifsc as old_ifsc, "
+BANK = ("select b.*, v.name as vendor, v.phone as vendor_phone, v.phone_changed_at, v.bank_account as old_account, v.ifsc as old_ifsc, "
         "r.name as requester, k.name as caller, z.name as closer from bank_changes b join vendors v on v.id = b.vendor_id "
         "left join users r on r.id = b.requested_by left join users k on k.id = b.called_by "
         "left join users z on z.id = b.closed_by ")
@@ -255,10 +255,15 @@ def invoice(invoice_id: int, user: auth.User):
     row["blocked"] = workflow.locked(findings) if waiting else None
     if row["can_decide"] and not row["blocked"] and limit is not None and total > limit:
         row["blocked"] = "This invoice is above your approval limit."
-    row["can_approve"] = row["can_decide"] and bool(row["data"]) and not row["blocked"]
+    with db.pool().connection() as c:
+        loaded = [u["id"] for u in workflow.loaders(c, row["po_number"])]
+    if row["can_decide"] and not row["blocked"] and user["id"] in loaded:
+        row["blocked"] = workflow.LOADED
+    row["can_approve"] = row["can_decide"] and bool(row["data"] and row["match"]) and not row["blocked"]
+    row["version"] = workflow.version(row["match"])
     row["approvers"] = [r["name"] for r in db.rows(
-        "select name from users where role = 'approver' and active and id is distinct from %s "
-        "and (approval_limit is null or approval_limit >= %s) order by name", row["uploaded_by"], total)]
+        "select name from users where role = 'approver' and active and id is distinct from %s and id <> all(%s) "
+        "and (approval_limit is null or approval_limit >= %s) order by name", row["uploaded_by"], loaded, total)]
     return row
 
 
@@ -268,7 +273,24 @@ def file(invoice_id: int, _: auth.User):
                     headers={"Content-Disposition": f'inline; filename="invoice-{invoice_id}.pdf"'})
 
 
+@app.get("/api/invoices/{invoice_id}/pages")
+def pages(invoice_id: int, _: auth.User):
+    count = pdfimage.draw(storage.get(_invoice(invoice_id)["file_key"]), 0)
+    if not count:
+        raise HTTPException(422, "This document cannot be shown as pictures.")
+    return {"pages": min(int(count), settings().max_pages)}
+
+
+@app.get("/api/invoices/{invoice_id}/pages/{page}")
+def page_image(invoice_id: int, page: Annotated[int, Path(ge=1, le=100)], _: auth.User):
+    image = pdfimage.draw(storage.get(_invoice(invoice_id)["file_key"]), page)
+    if not image:
+        raise HTTPException(404, "Page not found.")
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
 class Decision(BaseModel):
+    seen: str = Field(default="", max_length=20)  # the version of the result that was on the screen
     action: Literal["approve", "reject"]
     note: str = Field(default="", max_length=1000)
 
@@ -281,7 +303,7 @@ def decide(invoice_id: int, body: Decision, user: auth.Approver):
     note = clean(body.note)
     if len(note) < 5:
         raise HTTPException(422, "Write a short reason for your decision.")
-    return {"status": workflow.decide(invoice_id, action=body.action, note=note, user=user)}
+    return {"status": workflow.decide(invoice_id, action=body.action, note=note, user=user, seen=body.seen)}
 
 
 @app.post("/api/invoices/{invoice_id}/retry", status_code=202)
@@ -302,11 +324,15 @@ def hold(invoice_id: int, body: Hold, user: auth.User):
     if body.on and len(reason) < 5:
         raise HTTPException(422, "Write what you are waiting for.")
     with db.pool().connection() as c, c.transaction():
+        if not body.on:
+            c.execute("select pg_advisory_xact_lock(7004)")  # taken first, in the same order as everywhere else
         done = c.execute("update invoices set hold_reason=%s, held_by=%s, held_at=case when %s then now() end "
                          "where id=%s and status='needs_review' and (held_at is null) = %s",
                          (reason if body.on else None, user["id"] if body.on else None, body.on, invoice_id, body.on)).rowcount
         if not done:
             raise HTTPException(409, "This invoice has already moved on. Reload the page.")
+        if not body.on:  # it may have passed every check while it was held
+            workflow.recheck(c, "id = %s and match->'findings' @> '[{\"code\": \"ON_HOLD\"}]'", invoice_id)
         db.audit(c, invoice_id, user["email"], "held" if body.on else "released", **({"note": reason} if body.on else {}))
     return {"ok": True}
 
@@ -356,7 +382,7 @@ def bank_decision(change_id: int, body: Close, user: auth.Approver):
 @app.get("/api/suppliers")
 def supplier_list(_: auth.User):
     return {"items": db.rows(
-        "select v.id, v.name, v.gstin, 'ending ' || right(v.bank_account, 4) as account, v.ifsc, v.phone, v.phone_changed_at, "
+        "select v.id, v.name, v.gstin, 'ending ' || right(v.bank_account, 4) as account, v.ifsc, v.phone, v.phone_changed_at, v.confirmed, "
         "(select b.status from bank_changes b where b.vendor_id = v.id and b.status in ('open','confirmed')) as bank_change, "
         "(select b.invoice_id from bank_changes b where b.vendor_id = v.id and b.status in ('open','confirmed')) as change_invoice, "
         "(select count(*) from invoices i where i.vendor_id = v.id and i.status <> 'posted') as invoices, "
@@ -455,7 +481,7 @@ def register(user: auth.Senior, start: date, end: date):
 
 @app.get("/api/integrity")
 def integrity(_: auth.Senior):
-    return db.one(reports.CHAIN)
+    return reports.integrity()
 
 
 # People and rules
@@ -464,17 +490,22 @@ class Person(BaseModel):
     email: str = Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     name: str = Field(min_length=2, max_length=80)
     role: Literal["clerk", "approver", "admin"]
-    approval_limit: Decimal | None = Field(default=None, ge=0, le=10**12)
+    approval_limit: Decimal | None = Field(ge=0, le=10**12)  # required: null means no limit, so it must be said
 
 
 class PersonChange(BaseModel):
     role: Literal["clerk", "approver", "admin"]
-    approval_limit: Decimal | None = Field(default=None, ge=0, le=10**12)
+    approval_limit: Decimal | None = Field(ge=0, le=10**12)  # required: null means no limit, so it must be said
     active: bool
 
 
-def _temporary() -> str:
-    return "-".join(secrets.token_hex(3) for _ in range(3))
+SENIOR = ("approver", "admin")
+
+
+def _describe(role: str, limit: Decimal | None) -> str:
+    if role != "approver":
+        return "an administrator" if role == "admin" else "a clerk"
+    return "an approver " + ("with no limit" if limit is None else f"up to {rupees(limit)}")
 
 
 @app.get("/api/users")
@@ -485,16 +516,21 @@ def user_list(_: auth.Admin):
 
 @app.post("/api/users", status_code=201)
 def user_add(body: Person, user: auth.Admin):
-    email, password = body.email.strip().lower(), _temporary()
+    email, name = body.email.strip().lower(), clean(body.name)
+    limit = body.approval_limit if body.role == "approver" else None
+    # Someone who can release money starts switched off, until a second person agrees.
+    senior, password = body.role in SENIOR, confirm.temporary_password()
     with db.pool().connection() as c, c.transaction():
-        new = c.execute("insert into users (email, name, role, approval_limit, must_change_password, password_hash) "
-                        "values (%s,%s,%s,%s,true,%s) on conflict (email) do nothing returning id",
-                        (email, clean(body.name), body.role, body.approval_limit if body.role == "approver" else None,
-                         auth.hash_password(password))).fetchone()
+        new = c.execute("insert into users (email, name, role, approval_limit, active, must_change_password, password_hash) "
+                        "values (%s,%s,%s,%s,%s,true,%s) on conflict (email) do nothing returning id",
+                        (email, name, body.role, limit, not senior, auth.hash_password(password))).fetchone()
         if not new:
             raise HTTPException(409, "Someone with this email already has an account.")
-        db.audit(c, None, user["email"], "user_added", who=email, role=body.role, limit=str(body.approval_limit))
-    return {"id": new["id"], "password": password}
+        db.audit(c, None, user["email"], "user_added", who=email, role=body.role, limit=str(limit))
+        if senior:
+            confirm.ask(c, "access", str(new["id"]), f"Give {name} ({email}) access as {_describe(body.role, limit)}",
+                        {"role": body.role, "limit": limit and str(limit), "active": True, "new": True}, user)
+    return {"id": new["id"], "password": None if senior else password, "waiting": senior}
 
 
 @app.post("/api/users/{user_id}")
@@ -505,24 +541,48 @@ def user_change(user_id: int, body: PersonChange, user: auth.Admin):
         old = c.execute("select * from users where id = %s for update", (user_id,)).fetchone()
         if not old:
             raise HTTPException(404, "Person not found.")
+        limit, had = body.approval_limit if body.role == "approver" else None, old["approval_limit"]
+        more = body.active and body.role in SENIOR and (
+            not old["active"] or old["role"] != body.role or (had is not None and (limit is None or limit > had)))
+        if more:  # taking power away is immediate, giving it needs a second person
+            confirm.ask(c, "access", str(user_id), f"Make {old['name']} ({old['email']}) {_describe(body.role, limit)}",
+                        {"role": body.role, "limit": limit and str(limit), "active": True}, user)
+            return {"waiting": True}
+        # An older request must not give back what is being taken away now.
+        c.execute("update confirmations set status='replaced', closed_at=now() where kind='access' and subject=%s "
+                  "and status='waiting'", (str(user_id),))
         c.execute("update users set role=%s, approval_limit=%s, active=%s, session_version=session_version+1 where id=%s",
-                  (body.role, body.approval_limit if body.role == "approver" else None, body.active, user_id))
+                  (body.role, limit, body.active, user_id))
         db.audit(c, None, user["email"], "user_changed", who=old["email"], role=[old["role"], body.role],
-                 limit=[str(old["approval_limit"]), str(body.approval_limit)], active=[old["active"], body.active])
-    return {"ok": True}
+                 limit=[str(had), str(limit)], active=[old["active"], body.active])
+    return {"waiting": False}
 
 
 @app.post("/api/users/{user_id}/reset")
 def user_reset(user_id: int, user: auth.Admin):
     if user_id == user["id"]:
         raise HTTPException(409, "Change your own password from your account page.")
-    password = _temporary()
+    password = confirm.temporary_password()
     with db.pool().connection() as c, c.transaction():
-        row = auth.set_password(c, user_id, password, temporary=True)
+        row = c.execute("select * from users where id = %s for update", (user_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Person not found.")
+        if row["role"] in SENIOR:  # whoever sees the password could sign in as them
+            confirm.ask(c, "password", str(user_id), f"Reset the password for {row['name']} ({row['email']})", {}, user)
+            return {"password": None, "waiting": True}
+        auth.set_password(c, user_id, password, temporary=True)
         db.audit(c, None, user["email"], "password_reset", who=row["email"])
-    return {"password": password}
+    return {"password": password, "waiting": False}
+
+
+@app.get("/api/confirmations")
+def confirmation_list(user: auth.Senior):
+    return {"items": confirm.waiting(user)}
+
+
+@app.post("/api/confirmations/{request_id}")
+def confirmation_decide(request_id: int, body: Close, user: auth.Senior):
+    return {"password": confirm.decide(request_id, user, approve=body.approve)}
 
 
 class Rules(BaseModel):
@@ -542,10 +602,14 @@ def settings_get(_: auth.Senior):
 def settings_set(body: Rules, user: auth.Admin):
     old, new = db.rules(), body.model_dump()
     with db.pool().connection() as c, c.transaction():
-        for key, value in new.items():
-            c.execute("insert into rules values (%s,%s) on conflict (key) do update set value = excluded.value", (key, value))
+        if any(new[k] > old[k] for k in new):  # stricter rules apply at once, looser ones need a second person
+            confirm.ask(c, "rules", "rules", f"Let invoices up to {rupees(new['auto_clear_limit'])} clear by themselves, with rates up to "
+                        f"{num(new['price_tolerance_pct'])}% above the order", {k: str(v) for k, v in new.items()}, user)
+            return {"waiting": True}
+        c.execute("update confirmations set status='replaced', closed_at=now() where kind='rules' and status='waiting'")
+        confirm.save_rules(c, new)
         db.audit(c, None, user["email"], "rules_changed", **{k: [str(old[k]), str(v)] for k, v in new.items()})
-    return {"ok": True}
+    return {"waiting": False}
 
 
 @app.get("/api/quality")

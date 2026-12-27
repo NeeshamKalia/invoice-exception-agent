@@ -61,6 +61,7 @@ class Vendor(BaseModel):
     bank_account: str
     ifsc: str
     phone: str | None = None
+    confirmed: bool = True  # a second person agreed to add this supplier
 
 
 class PastInvoice(BaseModel):
@@ -79,6 +80,10 @@ class Refs(BaseModel):
     history: list[PastInvoice] = Field(default_factory=list)
     # The person who uploaded the invoice also loaded this order or its receipts.
     own_records: bool = False
+    # Who loaded this order or its receipts, and the lowest approval limit among them.
+    loaders: list[int] = Field(default_factory=list)
+    loader_limit: Decimal | None = None
+    held: bool = False
 
 
 Severity = Literal["block", "review"]
