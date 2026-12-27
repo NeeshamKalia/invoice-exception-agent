@@ -80,7 +80,20 @@ The first Gemini run scored 99.6% on values. Its three misses were errors in the
 | Suggested approving an invoice that must not be | 1 | 0 | 0 |
 | Cited the right clause | 34 of 35 findings | same | 35 of 35 |
 
-**The agent does not beat the template here.** The template maps each kind of problem to a question and a next step written by the same author as the test set, so it is hard to beat on these measures. The agent adds explanations specific to the invoice and reads the supplier's own agreement, which this eval does not score. No test invoice has approval as the right answer, so the eval cannot show whether the agent recognises an allowed exception.
+**The agent does not beat the template on these.** The template maps each kind of problem to a question and a next step written by the same author as the test set, so it is hard to beat on these measures. No invoice in this set has approval as the right answer, so the next eval was added.
+
+**Applying a supplier's agreement, 28 invoices** (`uv run python -m evals.contracts`)
+
+Each invoice bills for freight or for more than was ordered. One supplier's agreement allows it and another's does not, or only up to a limit, so the agent has to find the clause and work out its condition.
+
+| Measure | Gemini alone | Template, no model |
+|---|---|---|
+| Right answer | **24 of 28** | 17 of 28 |
+| Allowed by the agreement, and suggested approving | 7 of 11 | 0 of 11 |
+| Not allowed, and suggested approving | **0 of 17** | 0 of 17 |
+| Cited the clause that decides | 19 of 26 | 26 of 26 |
+
+The code checks changed none of these answers. The template cites well because its search questions were written for these two problems, but it can never say that a clause is met. All four of Gemini's misses are over-deliveries the agreement allows, where it cited our general policy, did not cite the supplier's own clause, and asked for a correction. That costs time, not money. The expected answers were committed before any model saw the cases, this is the first run, and the prompt was not changed for it. It is one run of one small model, and the same author wrote the agreements.
 
 In one run the model cited the clause that forbids acting on new bank details, wrote that the supplier must be phoned, and still suggested approval. Code now decides which findings an agreement can excuse at all, and sends suspected fraud and repeats to rejection. That check was written after seeing these cases, so 33 of 33 shows it works on them, not that it would score the same on new ones.
 
@@ -130,6 +143,7 @@ cd api
 uv run pytest
 LLM_MODE=rules uv run python -m evals.run     # no model
 uv run python -m evals.explain                # the agent: right clause, right next step
+uv run python -m evals.contracts              # the agent: does this supplier's agreement allow it
 uv run python -m evals.run --limit 5          # first configured model, 5 invoices
 uv run python -m evals.run                    # all 56, paced at 5 a minute. Can cost money on a paid key.
 ```

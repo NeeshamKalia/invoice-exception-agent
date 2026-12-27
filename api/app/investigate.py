@@ -50,13 +50,15 @@ QUESTIONS = {
     "HIGH_VALUE": "Who approves invoices of high value?",
     "UNMATCHED_LINE": "Item delivered is different from the purchase order",
     "ITEM_DIFFERS": "Item delivered is different from the purchase order",
+    "FREIGHT": "Freight charges from the supplier",
+    "OVER_ORDERED": "How much over-supply or difference in weight or count is accepted?",
     "HSN_DIFFERS": "HSN code on the invoice differs from the purchase order",
     "BANK_MISSING": "Bank details printed on the invoice",
 }
 REJECT = {"DUPLICATE", "SUSPICIOUS_TEXT"}
 NO_CONTACT = {"BANK_CHANGED", "SUSPICIOUS_TEXT"}
 # The only findings an agreement can excuse. For anything else, a cited clause never makes it acceptable.
-EXCUSABLE = {"PRICE_VARIANCE", "UNMATCHED_LINE", "HSN_DIFFERS", "HIGH_VALUE"}
+EXCUSABLE = {"PRICE_VARIANCE", "UNMATCHED_LINE", "FREIGHT", "OVER_ORDERED", "HSN_DIFFERS", "HIGH_VALUE"}
 INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT", "EARLIER_UNMATCHED", "DATE_MISSING", "BANK_MISSING",
             "SEVERAL_INVOICES", "OWN_RECORDS", "NEW_SUPPLIER", "RECORDS_LIMIT", "ON_HOLD", "ONE_LOADER",
             "LATE_ORDER"}

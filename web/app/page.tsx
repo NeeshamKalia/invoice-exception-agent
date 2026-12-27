@@ -17,7 +17,7 @@ type Overview = {
 // Titles of line problems name a line number, which means nothing across invoices.
 const NAME: Record<string, string> = {
   PRICE_VARIANCE: "Charged more than the agreed rate", QTY_OVER_RECEIVED: "Billed for more than we received",
-  UNMATCHED_LINE: "Item not on the order", ITEM_DIFFERS: "Item described differently from the order",
+  UNMATCHED_LINE: "Item not on the order", FREIGHT: "Freight not on the order", ITEM_DIFFERS: "Item described differently from the order",
   HSN_DIFFERS: "Different HSN code", GST_RATE: "Different GST rate", TOTAL_MATH: "Amounts do not add up",
   NOT_ON_DOCUMENT: "Value could not be confirmed", BAD_LINE: "Zero or negative line",
 };

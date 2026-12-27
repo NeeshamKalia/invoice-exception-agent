@@ -158,3 +158,43 @@ def test_error_traces_are_masked(capsys):
         root.removeHandler(handler)
     out = capsys.readouterr().err
     assert "[ACCOUNT]" in out and "50103317395804" not in out and "03AAXFS1204M1Z0" not in out
+
+
+def test_guessing_does_not_lock_out_a_browser_its_owner_has_used(client):
+    from app.seed import DEMO_PASSWORD
+
+    def sign_in(email, password, **kw):
+        return client.post("/api/login", json={"email": email, "password": password}, **kw).status_code
+
+    db.run("delete from login_failures")
+    client.cookies.clear()
+    assert sign_in("clerk@example.com", DEMO_PASSWORD) == 200
+    device = {"cookie": f"device={client.cookies.get('device', path='/api/login')}"}
+    client.cookies.clear()
+    db.run("insert into login_failures (key) select 'ip:testclient' from generate_series(1, 30)")
+    db.run("insert into login_failures (key) select 'email:clerk@example.com' from generate_series(1, 5)")
+    assert sign_in("clerk@example.com", DEMO_PASSWORD) == 429  # a browser we have not seen
+    assert sign_in("approver@example.com", DEMO_PASSWORD, headers=device) == 429  # the cookie helps only its owner
+    client.cookies.clear()
+    assert client.get("/api/invoices", headers={"cookie": device["cookie"].replace("device=", "session=")}).status_code == 401
+    assert sign_in("clerk@example.com", DEMO_PASSWORD, headers=device) == 200
+    client.cookies.clear()
+    for _ in range(5):  # guessing on that browser is limited too
+        assert sign_in("clerk@example.com", "wrong", headers=device) == 401
+    assert sign_in("clerk@example.com", DEMO_PASSWORD, headers=device) == 429
+    db.run("delete from login_failures")
+    client.cookies.clear()
+
+
+def test_contract_cases_each_have_exactly_one_problem():
+    import json
+
+    from app.matching import match
+    from evals.contracts import CASES, build
+    from evals.run import DATA
+
+    data = json.loads((DATA / "refs.json").read_text(encoding="utf-8"))
+    for n, case in enumerate(CASES):
+        invoice, refs = build(n, data)
+        found = [f.code for f in match(invoice, refs, buyer_gstin=data["buyer"]["gstin"]).findings]
+        assert found == (["FREIGHT"] if case[3] else ["OVER_ORDERED"]), (n, found)

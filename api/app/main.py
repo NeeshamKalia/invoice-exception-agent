@@ -95,10 +95,12 @@ class Login(BaseModel):
 @app.post("/api/login")
 def login(body: Login, request: Request, response: Response):
     ip = request.client.host if request.client else "unknown"
-    user = auth.login(body.email.strip().lower(), body.password, ip)
+    user = auth.login(body.email.strip().lower(), body.password, ip, request.cookies.get(auth.DEVICE))
     with db.pool().connection() as c:
         db.audit(c, None, user["email"], "signed_in")
     _session(response, user)
+    response.set_cookie(auth.DEVICE, auth.device_token(user), max_age=auth.DEVICE_DAYS * 86400, httponly=True,
+                        samesite="strict", secure=settings().production, path="/api/login")
     return {"name": user["name"], "role": user["role"]}
 
 

@@ -8,10 +8,11 @@ from .gst import valid_gstin
 from .models import Finding, Invoice, Line, LineMatch, LooseLine, MatchResult, PurchaseOrder, Refs
 
 PAISA = Decimal("0.01")
+CARRIAGE = re.compile(r"\b(freight|cartage|transport(ation)?|delivery|courier|loading|handling) (charges?|cost|fee)\b|^freight$", re.I)
 # 0 may be fraud or a double payment, 1 is wrong money or goods, 2 needs a look. Decides what is shown first.
 PRIORITY = {"BANK_CHANGED": 0, "SUSPICIOUS_TEXT": 0, "DUPLICATE": 0, "OWN_RECORDS": 0, "NEW_SUPPLIER": 0} | dict.fromkeys(
     ("NO_TEXT_LAYER", "HIGH_VALUE", "DATE_MISSING", "BANK_MISSING", "EARLIER_UNMATCHED", "HSN_DIFFERS",
-     "ITEM_DIFFERS", "UNMATCHED_LINE", "NOT_ON_DOCUMENT", "RECORDS_LIMIT", "ON_HOLD", "ONE_LOADER",
+     "ITEM_DIFFERS", "UNMATCHED_LINE", "FREIGHT", "NOT_ON_DOCUMENT", "RECORDS_LIMIT", "ON_HOLD", "ONE_LOADER",
      "LATE_ORDER"), 2)
 ROUNDING = Decimal("1.00")  # invoices are commonly rounded to the nearest rupee
 
@@ -199,6 +200,10 @@ def match(
                 expected=rupees(line.qty * line.unit_price), actual=rupees(line.amount),
                 amount=abs(line.amount - q(line.qty * line.unit_price)))
         if not po:
+            continue
+        if p is None and CARRIAGE.search(line.description.strip()):
+            add("FREIGHT", "block", f"Line {n} charges for freight", "Freight is not on the order. Whether it can be billed depends on "
+                "the supplier's agreement.", line=n, actual=rupees(line.amount), amount=line.amount)
             continue
         if p is None:
             add("UNMATCHED_LINE", "block", f"Line {n} is not on the purchase order",

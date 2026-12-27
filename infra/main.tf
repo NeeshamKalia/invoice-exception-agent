@@ -20,6 +20,15 @@ variable "certificate_arn" {
   description = "ACM certificate for the site's domain, in the same region"
 }
 variable "buyer_gstin" { type = string }
+variable "model_provider" {
+  type        = string
+  default     = "anthropic"
+  description = "anthropic, or gemini. Gemini needs a key from a paid project: Google may use free tier content."
+  validation {
+    condition     = contains(["anthropic", "gemini"], var.model_provider)
+    error_message = "Use anthropic or gemini."
+  }
+}
 variable "running" {
   type        = bool
   default     = false
@@ -163,7 +172,7 @@ resource "aws_secretsmanager_secret_version" "session" {
   secret_id     = aws_secretsmanager_secret.session.id
   secret_string = random_password.session.result
 }
-resource "aws_secretsmanager_secret" "anthropic" { name_prefix = "${var.name}-anthropic-" }
+resource "aws_secretsmanager_secret" "model" { name_prefix = "${var.name}-model-key-" }
 
 # Permissions
 data "aws_iam_policy_document" "assume" {
@@ -187,7 +196,7 @@ resource "aws_iam_role_policy" "secrets" {
   role = aws_iam_role.start.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect = "Allow", Action = "secretsmanager:GetSecretValue",
-    Resource = [aws_secretsmanager_secret.session.arn, aws_secretsmanager_secret.anthropic.arn,
+    Resource = [aws_secretsmanager_secret.session.arn, aws_secretsmanager_secret.model.arn,
     aws_db_instance.main.master_user_secret[0].secret_arn]
   }] })
 }
@@ -279,11 +288,12 @@ locals {
     DB_HOST = aws_db_instance.main.address, S3_BUCKET = aws_s3_bucket.files.id, AWS_REGION = var.region
     # Only the load balancer's address range may set X-Forwarded-For.
     FORWARDED_ALLOW_IPS = aws_vpc.main.cidr_block
+    GEMINI_PAID         = tostring(var.model_provider == "gemini")
   }
   secrets = {
-    APP_SECRET        = aws_secretsmanager_secret.session.arn
-    ANTHROPIC_API_KEY = aws_secretsmanager_secret.anthropic.arn
-    DB_PASSWORD       = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
+    APP_SECRET                                                                = aws_secretsmanager_secret.session.arn
+    DB_PASSWORD                                                               = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
+    (var.model_provider == "gemini" ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY") = aws_secretsmanager_secret.model.arn
   }
   services = {
     web    = { image = "web", cpu = 256, memory = 512, port = 3100, command = null, env = {}, secrets = {} }

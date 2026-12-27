@@ -21,7 +21,7 @@ Someone sending a false invoice, by email or through a clerk. They control every
 | Approving something not seen | The decision carries the version of the result on the screen |
 | Two people deciding at once | Lock plus a status check. Exactly one succeeds. |
 | Editing history | A trigger blocks changes to `audit_log`, and each entry is sealed with the one before. A database owner could rebuild the whole chain, so the seal and count are also in every downloaded register and in the server log. |
-| Password guessing | scrypt, 5 failures per email and 30 per address in 15 minutes |
+| Password guessing | scrypt, 5 failures per email and 30 per address in 15 minutes. A browser its owner has signed in on before has its own count, so guessing from the same network does not lock everyone out. |
 | Request forgery | `SameSite=Strict` cookie plus a required header, and no CORS |
 | Hostile files | Bodies over the limit are refused before parsing. PDFs and workbooks are opened in separate processes with time limits (and memory limits on Linux). Workbooks are measured before they are unpacked. Exported text is never a formula. Page limit, files stored under their hash, client names never used as paths |
 | Leaks through logs and traces | GSTIN, PAN, account, IFSC, email and phone patterns are masked. Bank details are left out of the explain step. |
@@ -70,7 +70,7 @@ A different model audited the whole project and ran its attacks. The most seriou
 7. The test suite failed when run in one go
 8. A supplier confirmation listed only the first five suppliers but accepted them all
 
-It also found unmasked error traces, an AWS setup with no way to create the first user, and README figures that left out the template's score. All are fixed, with tests in `tests/test_audit.py` where a test is possible. Nobody independent has reviewed these latest fixes.
+It also found that 30 wrong passwords from one network blocked everyone on it, unmasked error traces, an AWS setup with no way to create the first user, and README figures that left out the template's score. All are fixed, with tests in `tests/test_audit.py` where a test is possible. Nobody independent has reviewed these latest fixes.
 
 ## What remains possible
 

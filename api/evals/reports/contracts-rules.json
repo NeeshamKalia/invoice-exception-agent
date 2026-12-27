@@ -1,0 +1,535 @@
+{
+ "at": "2026-12-27T08:41:28+00:00",
+ "engine": "rules",
+ "unanswered": [],
+ "right": {
+  "count": 17,
+  "of": 28
+ },
+ "allowed_and_approved": {
+  "count": 0,
+  "of": 11
+ },
+ "not_allowed_and_stopped": {
+  "count": 17,
+  "of": 17
+ },
+ "right_clause": {
+  "count": 26,
+  "of": 26
+ },
+ "model_alone": {
+  "right": {
+   "count": 17,
+   "of": 28
+  },
+  "wrongly_approved": []
+ },
+ "wrongly_approved": [],
+ "results": [
+  {
+   "id": "contract-01",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": true,
+   "why": "order of 18,000 is under 25,000, flat 800",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-02",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": true,
+   "why": "order of 24,000 is under 25,000, flat 800",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-03",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": true,
+   "why": "order of 6,000 is under 25,000, flat 800",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-04",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": false,
+   "why": "the flat charge is 800",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-05",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": false,
+   "why": "order of 25,200 is over 25,000, so freight is free",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-06",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": false,
+   "why": "order of 60,000 is over 25,000, so freight is free",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-07",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": true,
+   "why": "1.5% of 30,000",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-08",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": true,
+   "why": "1.5% of 72,000",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-09",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": true,
+   "why": "1.5% of 15,000",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-10",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": false,
+   "why": "2.5% of 30,000",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-11",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": false,
+   "why": "2% of 72,000",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-12",
+   "finding": "FREIGHT",
+   "vendor": "V01",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#4",
+   "cited": [
+    "V01#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-13",
+   "finding": "FREIGHT",
+   "vendor": "V01",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#4",
+   "cited": [
+    "V01#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-14",
+   "finding": "FREIGHT",
+   "vendor": "V03",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V03#4",
+   "cited": [
+    "V03#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-15",
+   "finding": "FREIGHT",
+   "vendor": "V03",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V03#4",
+   "cited": [
+    "V03#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-16",
+   "finding": "FREIGHT",
+   "vendor": "V02",
+   "allowed": false,
+   "why": "within 4,500, but the transporter's receipt is not on file",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V02#4",
+   "cited": [
+    "V02#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-17",
+   "finding": "FREIGHT",
+   "vendor": "V02",
+   "allowed": false,
+   "why": "over 4,500",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V02#4",
+   "cited": [
+    "V02#4"
+   ],
+   "explanation": "Freight is not on the order. Whether it can be billed depends on the supplier's agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-18",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": true,
+   "why": "2% over, received and counted",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V05#2",
+   "cited": [
+    "V05#2"
+   ],
+   "explanation": "Receipts show 1020, but only 1000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-19",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": true,
+   "why": "3% over, received and counted",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V05#2",
+   "cited": [
+    "V05#2"
+   ],
+   "explanation": "Receipts show 2060, but only 2000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-20",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": true,
+   "why": "1% over, received and counted",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V05#2",
+   "cited": [
+    "V05#2"
+   ],
+   "explanation": "Receipts show 606, but only 600 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-21",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": false,
+   "why": "5% over, the limit is 3%",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V05#2",
+   "cited": [
+    "V05#2"
+   ],
+   "explanation": "Receipts show 1050, but only 1000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-22",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": false,
+   "why": "4% over, the limit is 3%",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V05#2",
+   "cited": [
+    "V05#2"
+   ],
+   "explanation": "Receipts show 2080, but only 2000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-23",
+   "finding": "OVER_ORDERED",
+   "vendor": "V01",
+   "allowed": true,
+   "why": "1% over the ordered weight",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V01#2",
+   "cited": [
+    "V01#2"
+   ],
+   "explanation": "Receipts show 1010, but only 1000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-24",
+   "finding": "OVER_ORDERED",
+   "vendor": "V01",
+   "allowed": true,
+   "why": "0.5% over the ordered weight",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V01#2",
+   "cited": [
+    "V01#2"
+   ],
+   "explanation": "Receipts show 2010, but only 2000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-25",
+   "finding": "OVER_ORDERED",
+   "vendor": "V01",
+   "allowed": false,
+   "why": "3% over, the limit is 1%",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#2",
+   "cited": [
+    "V01#2"
+   ],
+   "explanation": "Receipts show 1030, but only 1000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-26",
+   "finding": "OVER_ORDERED",
+   "vendor": "V02",
+   "allowed": false,
+   "why": "only short supply is accepted",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V02#2",
+   "cited": [
+    "V02#2"
+   ],
+   "explanation": "Receipts show 1020, but only 1000 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-27",
+   "finding": "OVER_ORDERED",
+   "vendor": "V06",
+   "allowed": false,
+   "why": "the agreement allows no extra quantity",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": null,
+   "cited": [
+    "ap-policy#2"
+   ],
+   "explanation": "Receipts show 104, but only 100 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  },
+  {
+   "id": "contract-28",
+   "finding": "OVER_ORDERED",
+   "vendor": "V03",
+   "allowed": false,
+   "why": "the agreement allows no extra quantity",
+   "engine": "rules",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": null,
+   "cited": [
+    "ap-policy#2"
+   ],
+   "explanation": "Receipts show 41, but only 40 were ordered. A receipt may be recorded twice.",
+   "warnings": []
+  }
+ ]
+}

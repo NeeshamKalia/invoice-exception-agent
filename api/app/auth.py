@@ -28,11 +28,28 @@ def check_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **_N).hex(), digest)
 
 
+DEVICE, DEVICE_DAYS = "device", 90
 _DUMMY = hash_password(secrets.token_hex(16))
 
 
-def login(email: str, password: str, ip: str) -> dict:
-    keys = (f"email:{email}", f"ip:{ip}")
+def device_token(user: dict) -> str:
+    return jwt.encode({"device": str(user["id"]), "exp": datetime.now(UTC) + timedelta(days=DEVICE_DAYS)}, settings().app_secret,
+                      algorithm="HS256")
+
+
+def _known_device(token: str | None) -> str | None:
+    """Whose browser this is, if they signed in on it before. It opens nothing: it only picks which failures count."""
+    try:
+        return jwt.decode(token or "", settings().app_secret, algorithms=["HS256"], options={"require": ["exp", "device"]})["device"]
+    except jwt.PyJWTError:
+        return None
+
+
+def login(email: str, password: str, ip: str, device: str | None = None) -> dict:
+    known = _known_device(device)
+    owner = known and db.one("select email from users where id = %s", int(known))
+    # Someone guessing from the same office network must not lock out a browser its owner has used before.
+    keys = (f"device:{known}",) * 2 if owner and owner["email"] == email else (f"email:{email}", f"ip:{ip}")
     db.run("delete from login_failures where at < now() - interval '15 minutes'")
     counts = {r["key"]: r["n"] for r in db.rows(
         "select key, count(*) as n from login_failures where key = any(%s) group by key", list(keys))}
@@ -42,7 +59,7 @@ def login(email: str, password: str, ip: str) -> dict:
     # Always hash, so response time does not reveal which emails exist.
     good = check_password(password, user["password_hash"] if user else _DUMMY)
     if not user or not good or not user["active"]:
-        for k in keys:
+        for k in set(keys):
             db.run("insert into login_failures (key) values (%s)", k)
         raise HTTPException(401, "Email or password is wrong.")
     db.run("delete from login_failures where key = %s", keys[0])

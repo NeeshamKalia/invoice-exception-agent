@@ -1,0 +1,538 @@
+{
+ "at": "2026-12-27T08:49:01+00:00",
+ "engine": "gemini/gemini-3.5-flash-lite",
+ "unanswered": [],
+ "right": {
+  "count": 24,
+  "of": 28
+ },
+ "allowed_and_approved": {
+  "count": 7,
+  "of": 11
+ },
+ "not_allowed_and_stopped": {
+  "count": 17,
+  "of": 17
+ },
+ "right_clause": {
+  "count": 19,
+  "of": 26
+ },
+ "model_alone": {
+  "right": {
+   "count": 24,
+   "of": 28
+  },
+  "wrongly_approved": []
+ },
+ "wrongly_approved": [],
+ "results": [
+  {
+   "id": "contract-01",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": true,
+   "why": "order of 18,000 is under 25,000, flat 800",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "The order total is \u20b918,000, which is below the \u20b925,000 threshold, so the \u20b9800 freight charge is permitted under the supplier agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-02",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": true,
+   "why": "order of 24,000 is under 25,000, flat 800",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Per clause V04#4 of the supply agreement, freight of \u20b9800 may be billed for orders below \u20b925,000. Since the goods total \u20b924,000, the freight charge is permitted.",
+   "warnings": []
+  },
+  {
+   "id": "contract-03",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": true,
+   "why": "order of 6,000 is under 25,000, flat 800",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Our order total is \u20b96,000, which is below the \u20b925,000 threshold for free freight under clause V04#4, so the \u20b9800 freight charge is permitted.",
+   "warnings": []
+  },
+  {
+   "id": "contract-04",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": false,
+   "why": "the flat charge is 800",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "The supplier billed \u20b91,200 for freight, but our agreement states freight is either free over \u20b925,000 or a flat \u20b9800 below that (clause V04#4). Since the order total is \u20b918,000, freight can only be billed at \u20b9800, making the \u20b91,200 charge incorrect.",
+   "warnings": []
+  },
+  {
+   "id": "contract-05",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": false,
+   "why": "order of 25,200 is over 25,000, so freight is free",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Our agreement with Aravalli Electricals states that freight is free for orders above \u20b925,000, and the taxable amount for the MCBs is \u20b925,200. Since the order value exceeds the \u20b925,000 threshold, the \u20b9800 freight charge is not permitted.",
+   "warnings": []
+  },
+  {
+   "id": "contract-06",
+   "finding": "FREIGHT",
+   "vendor": "V04",
+   "allowed": false,
+   "why": "order of 60,000 is over 25,000, so freight is free",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V04#4",
+   "cited": [
+    "V04#4"
+   ],
+   "explanation": "Our agreement with Aravalli Electricals states that freight is free for orders above \u20b925,000, and this order totals \u20b960,000. Therefore, the \u20b9800 freight charge is not permitted.",
+   "warnings": []
+  },
+  {
+   "id": "contract-07",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": true,
+   "why": "1.5% of 30,000",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Our agreement with Yamuna Safety Supplies permits freight from Delhi to be billed at 1.5% of the taxable value, which equals \u20b9450.00 on the \u20b930,000.00 taxable amount. Although freight is not on the purchase order, the vendor agreement allows it.",
+   "warnings": []
+  },
+  {
+   "id": "contract-08",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": true,
+   "why": "1.5% of 72,000",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "Our agreement with Yamuna Safety Supplies permits freight from Delhi at 1.5% of the taxable value (\u20b972,000.00 x 1.5% = \u20b91,080.00). Although the freight is not listed on the purchase order, the vendor agreement allows it.",
+   "warnings": []
+  },
+  {
+   "id": "contract-09",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": true,
+   "why": "1.5% of 15,000",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "The supply agreement permits freight from Delhi at 1.5% of the taxable value (\u20b915,000 \u00d7 1.5% = \u20b9225), with GST at 18%.",
+   "warnings": []
+  },
+  {
+   "id": "contract-10",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": false,
+   "why": "2.5% of 30,000",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "The supplier agreement with Yamuna Safety Supplies (V06#4) permits billing freight from Delhi at 1.5% of the taxable value, which equals \u20b9450.00 plus 18% GST (\u20b981.00), making the correct freight \u20b9531.00 instead of \u20b9885.00 total. The billed freight of \u20b9750.00 (before tax) exceeds the contractual 1.5% rate.",
+   "warnings": []
+  },
+  {
+   "id": "contract-11",
+   "finding": "FREIGHT",
+   "vendor": "V06",
+   "allowed": false,
+   "why": "2% of 72,000",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V06#4",
+   "cited": [
+    "V06#4"
+   ],
+   "explanation": "The supplier agreement allows freight from Delhi to be billed at 1.5% of the taxable value (\u20b972,000 * 1.5% = \u20b91,080), but the supplier billed \u20b91,440.00. Please ask the supplier to issue a corrected invoice with the freight charge adjusted to \u20b91,080.00.",
+   "warnings": []
+  },
+  {
+   "id": "contract-12",
+   "finding": "FREIGHT",
+   "vendor": "V01",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#4",
+   "cited": [
+    "V01#4"
+   ],
+   "explanation": "Our supply agreement explicitly states that delivery within Punjab is included in the rate and freight must not appear as a separate line.",
+   "warnings": []
+  },
+  {
+   "id": "contract-13",
+   "finding": "FREIGHT",
+   "vendor": "V01",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#4",
+   "cited": [
+    "V01#4"
+   ],
+   "explanation": "Our supply agreement with Satluj Steel Traders states that delivery within Punjab is included in the rate and freight must not appear as a separate line. Therefore, this freight charge is outside our agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-14",
+   "finding": "FREIGHT",
+   "vendor": "V03",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V03#4",
+   "cited": [
+    "V03#4"
+   ],
+   "explanation": "Our agreement with Konkan Paints & Coatings states that freight is included in the unit rate. Therefore, the separate freight charge of \u20b91,500.00 is not permitted.",
+   "warnings": []
+  },
+  {
+   "id": "contract-15",
+   "finding": "FREIGHT",
+   "vendor": "V03",
+   "allowed": false,
+   "why": "freight is included in the rate",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V03#4",
+   "cited": [
+    "V03#4"
+   ],
+   "explanation": "Under clause V03#4 of our supply agreement, freight from Taloja is already included in the rate, so the \u20b9600.00 freight charge is not payable.",
+   "warnings": []
+  },
+  {
+   "id": "contract-16",
+   "finding": "FREIGHT",
+   "vendor": "V02",
+   "allowed": false,
+   "why": "within 4,500, but the transporter's receipt is not on file",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V02#4",
+   "cited": [
+    "V02#4"
+   ],
+   "explanation": "Our agreement with Deccan Fasteners LLP permits freight charges from Bengaluru up to \u20b94,500 per consignment at actuals, provided it is supported by the transporter's receipt. However, the transporter's receipt is missing from the file.",
+   "warnings": []
+  },
+  {
+   "id": "contract-17",
+   "finding": "FREIGHT",
+   "vendor": "V02",
+   "allowed": false,
+   "why": "over 4,500",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V02#4",
+   "cited": [
+    "V02#4"
+   ],
+   "explanation": "The supplier billed \u20b95,200 for freight, exceeding the \u20b94,500 agreement cap, and did not attach the required transporter's receipt.",
+   "warnings": []
+  },
+  {
+   "id": "contract-18",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": true,
+   "why": "2% over, received and counted",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V05#2",
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The purchase order was for 1,000 units, but the invoice bills for 1,020 units, exceeding the ordered quantity by 20 units (amounting to \\u20b91,000 plus GST). Our payable policy states we must pay only for the quantity received and accepted, and ask for a credit note or corrected invoice when billed for more.",
+   "warnings": []
+  },
+  {
+   "id": "contract-19",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": true,
+   "why": "3% over, received and counted",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V05#2",
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The purchase order was for 2,000 units, but the invoice bills for 2,060 units. Our policy requires paying only for ordered and accepted quantities, so we must ask the supplier for a credit note or corrected invoice for the 60 excess units (\u20b93,000 plus GST).",
+   "warnings": []
+  },
+  {
+   "id": "contract-20",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": true,
+   "why": "1% over, received and counted",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V05#2",
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The supplier billed for 606 boxes, but our purchase order was only for 600. Per policy, we pay only for the quantity ordered and received, so the invoice must be corrected.",
+   "warnings": []
+  },
+  {
+   "id": "contract-21",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": false,
+   "why": "5% over, the limit is 3%",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V05#2",
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The purchase order is for 1000 units, but the invoice bills for 1050 units. Per our payables policy, we only pay for the ordered and received quantity; the supplier must issue a credit note or corrected invoice for the over-billed amount of 50 units (Rs. 2,500 plus GST).",
+   "warnings": []
+  },
+  {
+   "id": "contract-22",
+   "finding": "OVER_ORDERED",
+   "vendor": "V05",
+   "allowed": false,
+   "why": "4% over, the limit is 3%",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V05#2",
+   "cited": [
+    "V05#2"
+   ],
+   "explanation": "The supplier over-supplied 80 boxes (4%), which exceeds the 3% overrun allowance permitted under our agreement. Therefore, the excess 80 boxes amounting to \\u20b94,000 (plus 18% GST of \\u20b9720) cannot be paid, and the invoice should be corrected.",
+   "warnings": []
+  },
+  {
+   "id": "contract-23",
+   "finding": "OVER_ORDERED",
+   "vendor": "V01",
+   "allowed": true,
+   "why": "1% over the ordered weight",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": false,
+   "model_right": false,
+   "clause": "V01#2",
+   "cited": [
+    "ap-policy#1",
+    "ap-policy#3"
+   ],
+   "explanation": "The supplier billed for 1,010 units of MS plate 10 mm, but the purchase order was only for 1,000 units. Our policy requires us to pay only for the ordered and accepted quantity, and to ask for a credit note or corrected invoice for any excess billing.",
+   "warnings": []
+  },
+  {
+   "id": "contract-24",
+   "finding": "OVER_ORDERED",
+   "vendor": "V01",
+   "allowed": true,
+   "why": "0.5% over the ordered weight",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "approve",
+   "model_suggestion": "approve",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#2",
+   "cited": [
+    "ap-policy#1",
+    "V01#2"
+   ],
+   "explanation": "The purchase order is for 2,000 units, but 2,010 units were received and billed (a 0.5% variance). Under our supplier agreement clause V01#2, weight/quantity differences up to 1% are permitted, and we pay for received quantity, making this within the agreement.",
+   "warnings": []
+  },
+  {
+   "id": "contract-25",
+   "finding": "OVER_ORDERED",
+   "vendor": "V01",
+   "allowed": false,
+   "why": "3% over, the limit is 1%",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V01#2",
+   "cited": [
+    "ap-policy#1",
+    "ap-policy#3"
+   ],
+   "explanation": "Our policy requires paying only for the quantity ordered and received. Since the invoice bills for 1,030 units against an order of 1,000 units, the supplier must issue a corrected invoice or credit note for the 30 extra units amounting to \u20b91,800 plus GST.",
+   "warnings": []
+  },
+  {
+   "id": "contract-26",
+   "finding": "OVER_ORDERED",
+   "vendor": "V02",
+   "allowed": false,
+   "why": "only short supply is accepted",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": "V02#2",
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The invoice bills for 1,020 units of Hex bolt M12 x 50 zinc, but the purchase order only covers 1,000 units, even though 1,020 units were received. Under our payables policy, we must pay only for the ordered quantity or ask for a corrected invoice/credit note for the excess 20 units amounting to 260.00 rupees plus GST.",
+   "warnings": []
+  },
+  {
+   "id": "contract-27",
+   "finding": "OVER_ORDERED",
+   "vendor": "V06",
+   "allowed": false,
+   "why": "the agreement allows no extra quantity",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": null,
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The invoice bills for 104 units of cut resistant gloves (SKU SAF-GLV-C5), but the purchase order quantity is only 100 units. Per accounts payable policy, we pay only for the quantity ordered and received, so the supplier must issue a credit note or corrected invoice for the 4 excess units amounting to 1,200 rupees plus 18% GST (totaling 1,416.00 rupees).",
+   "warnings": []
+  },
+  {
+   "id": "contract-28",
+   "finding": "OVER_ORDERED",
+   "vendor": "V03",
+   "allowed": false,
+   "why": "the agreement allows no extra quantity",
+   "engine": "gemini/gemini-3.5-flash-lite",
+   "suggestion": "ask_supplier",
+   "model_suggestion": "ask_supplier",
+   "right": true,
+   "model_right": true,
+   "clause": null,
+   "cited": [
+    "ap-policy#3"
+   ],
+   "explanation": "The purchase order was for 40 units, but the invoice bills for 41 units (\u20b94,850 plus GST), exceeding the ordered quantity. Under our policy, we must pay only for the ordered and received quantity, requiring the supplier to send a corrected invoice or credit note.",
+   "warnings": []
+  }
+ ]
+}
