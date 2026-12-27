@@ -30,7 +30,7 @@ export type BankChange = {
   can_call: boolean; can_close: boolean; is_caller: boolean;
 };
 export type Detail = {
-  version: string; priority: number; created_at: string; decided_at: string | null; export_id: number | null; vendor_phone: string | null;
+  version: string; first_approval: string | null; needs_two: boolean; priority: number; created_at: string; decided_at: string | null; export_id: number | null; vendor_phone: string | null;
   hold_reason: string | null; held_at: string | null; holder: string | null; bank_change: BankChange | null;
   in_gstr2b: "matches" | "missing" | "tax differs" | "not loaded"; blocked: string | null; approvers: string[]; can_retry: boolean;
   id: number; status: Status; filename: string; vendor: string | null; invoice_number: string | null;

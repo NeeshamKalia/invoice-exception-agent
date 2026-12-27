@@ -14,7 +14,9 @@ Someone sending a false invoice, by email or through a clerk. They control every
 | The model invents a clause | Citations not retrieved in the same run are removed, and an approval suggestion without them is not shown |
 | Changed bank details | Approval is locked. Someone phones the number on record, and a different approver confirms. No supplier message is drafted, because the contact details may be false too. |
 | Self-approval | The uploader cannot decide. Whoever loaded the order or receipt cannot approve either. Approvers have limits, and loading records does not get around them. |
-| One dishonest administrator | A second person confirms new suppliers, phone numbers, approver and administrator accounts, their password resets, higher limits and looser rules. That person receives the temporary password. Taking access away is immediate. |
+| One dishonest administrator | A second person confirms new suppliers, phone numbers, approver and administrator accounts, their password resets, higher limits and looser rules. Each of the two gets half of the temporary password, so neither can sign in as the new person. Gaining power always replaces the old password. Taking access away is immediate. |
+| Records written to fit an invoice | An invoice does not clear by itself if one person loaded both the order and the receipt, or if the order was loaded or changed after the invoice arrived |
+| Suspected fraud or repeats | Two approvers have to agree. An invoice from a supplier not on record cannot be approved at all. |
 | False or repeated records | Files cannot change bank or phone details. Receipts load whole and once. Unclear columns and numbers are refused, not guessed. |
 | Approving something not seen | The decision carries the version of the result on the screen |
 | Two people deciding at once | Lock plus a status check. Exactly one succeeds. |
@@ -53,11 +55,27 @@ A second independent review covered imports, bank checks, limits, exports and th
 7. An approval could apply to problems the approver had not seen
 8. Retrying a failed invoice removed its warnings
 
-While fixing these, one more came up: an administrator could add a false supplier with its own order and receipt. The rest were a deadlock, connection exhaustion, a stranded job, wrongly read numbers, workbooks that exhaust memory, and gaps in the log's tamper check. All are fixed, with tests in `tests/test_controls.py`. Nobody independent has reviewed the fixes.
+While fixing these, one more came up: an administrator could add a false supplier with its own order and receipt. The rest were a deadlock, connection exhaustion, a stranded job, wrongly read numbers, workbooks that exhaust memory, and gaps in the log's tamper check. All are fixed, with tests in `tests/test_controls.py`. The next audit checked them.
+
+## What the third audit found
+
+A different model audited the whole project and ran its attacks. The most serious:
+
+1. Whoever confirmed a new approver received that account's password, so one person could act as two approvers
+2. One approver could approve an invoice from a supplier nobody had checked
+3. An administrator could load an order and receipt that made an invoice clear
+4. An administrator could demote an approver, learn a new password and promote them again
+5. A second bank account printed as `A/c No.99887766554433` was not seen
+6. Goods paid for without an order could be billed again with one
+7. The test suite failed when run in one go
+8. A supplier confirmation listed only the first five suppliers but accepted them all
+
+It also found unmasked error traces, an AWS setup with no way to create the first user, and README figures that left out the template's score. All are fixed, with tests in `tests/test_audit.py` where a test is possible. Nobody independent has reviewed these latest fixes.
 
 ## What remains possible
 
 - Two people working together, such as a clerk who invents the phone call and an approver who confirms it.
+- An approver can approve an invoice with no order, or with an order that arrived late, on their own up to their limit, if the supplier is on record. The register marks it as approved despite a problem.
 - An administrator can reset a clerk's password and act as that clerk. They still need a second person to release money to a new account.
 - Anyone who can run commands on the server, including `python -m app.users`, or who owns the database.
 

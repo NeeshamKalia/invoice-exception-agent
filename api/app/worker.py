@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from . import db
 from .models import Finding, MatchResult
-from .safety import mask
+from .safety import mask, mask_logs
 from .workflow import process
 
 log = logging.getLogger("worker")
@@ -89,6 +89,6 @@ def loop(stop: threading.Event) -> None:
 if __name__ == "__main__":
     from .seed import prepare
 
-    logging.basicConfig(level="INFO")
+    mask_logs()
     prepare()
     loop(threading.Event())

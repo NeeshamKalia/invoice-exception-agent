@@ -5,6 +5,7 @@ import { Shell } from "../shell";
 
 type Score = { n: number; "hit@1": number; "hit@3": number; mrr: number };
 type Data = {
+  now: string;
   report: null | {
     at: string; reader: string; cost_usd: string | null;
     pipeline: {
@@ -43,6 +44,8 @@ export default function Quality() {
             {r.pipeline.invoices} made-up invoices, read by {r.reader === "rules" ? "fixed rules written for these layouts" : r.reader}, scored {new Date(r.at).toLocaleDateString("en-IN", { dateStyle: "medium" })}.
             {r.reader === "rules" && " This confirms the checks work. It does not predict results on real suppliers' invoices."}
           </p>
+          {data!.now !== r.reader && <p><strong>This system now reads with {data!.now === "rules" ? "fixed rules" : data!.now}, which is not what was scored here.</strong></p>}
+          <p>Scans are included, and they always go to a person.</p>
           <p>These are test invoices, not yours. Before you rely on Milaan, run it beside your current process on a few hundred of your own invoices and compare.</p>
           <h2>Reading invoices</h2>
           <div className="scroll"><table className="ledger">

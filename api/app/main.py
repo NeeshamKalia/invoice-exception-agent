@@ -1,5 +1,4 @@
 import json
-import logging
 import threading
 from contextlib import asynccontextmanager
 from datetime import date
@@ -13,21 +12,11 @@ from pydantic import BaseModel, Field
 from . import auth, confirm, db, llm, pdfimage, records, reports, storage, suppliers, worker, workflow
 from .config import ROOT, settings
 from .matching import num, rupees
-from .safety import mask
+from .safety import mask_logs
 from .seed import prepare, submit
 from .spreadsheets import BadFile
 
-logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)s %(name)s %(message)s")
-
-
-class MaskFilter(logging.Filter):
-    def filter(self, record):
-        record.msg, record.args = mask(record.getMessage()), ()
-        return True
-
-
-for handler in logging.getLogger().handlers:
-    handler.addFilter(MaskFilter())
+mask_logs()
 
 
 @asynccontextmanager
@@ -87,6 +76,8 @@ async def headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    if settings().production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
 
 
@@ -105,6 +96,8 @@ class Login(BaseModel):
 def login(body: Login, request: Request, response: Response):
     ip = request.client.host if request.client else "unknown"
     user = auth.login(body.email.strip().lower(), body.password, ip)
+    with db.pool().connection() as c:
+        db.audit(c, None, user["email"], "signed_in")
     _session(response, user)
     return {"name": user["name"], "role": user["role"]}
 
@@ -138,7 +131,14 @@ def change_password(body: NewPassword, user: auth.User, request: Request, respon
 
 
 @app.post("/api/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    """Ends the session on the server too, on every device, so a copied cookie stops working."""
+    try:
+        user = auth.current_user(request, request.cookies.get(auth.COOKIE))
+        with db.pool().connection() as c:
+            auth.signed_out(c, user["id"])
+    except HTTPException:
+        pass  # already signed out
     response.delete_cookie(auth.COOKIE, path="/")
     return {"ok": True}
 
@@ -261,6 +261,11 @@ def invoice(invoice_id: int, user: auth.User):
         row["blocked"] = workflow.LOADED
     row["can_approve"] = row["can_decide"] and bool(row["data"] and row["match"]) and not row["blocked"]
     row["version"] = workflow.version(row["match"])
+    first = db.one("select name from users where id=%s", row["first_approver"]) if row["first_seen"] == row["version"] else None
+    row["first_approval"] = first and first["name"]
+    row["needs_two"] = waiting and bool(workflow.TWO_PEOPLE & {f["code"] for f in findings})
+    if row["can_approve"] and first and row["first_approver"] == user["id"]:
+        row["can_approve"], row["blocked"] = False, workflow.APPROVED_FIRST
     row["approvers"] = [r["name"] for r in db.rows(
         "select name from users where role = 'approver' and active and id is distinct from %s and id <> all(%s) "
         "and (approval_limit is null or approval_limit >= %s) order by name", row["uploaded_by"], loaded, total)]
@@ -527,10 +532,11 @@ def user_add(body: Person, user: auth.Admin):
         if not new:
             raise HTTPException(409, "Someone with this email already has an account.")
         db.audit(c, None, user["email"], "user_added", who=email, role=body.role, limit=str(limit))
+        first = auth.half() if senior else None
         if senior:
-            confirm.ask(c, "access", str(new["id"]), f"Give {name} ({email}) access as {_describe(body.role, limit)}",
-                        {"role": body.role, "limit": limit and str(limit), "active": True, "new": True}, user)
-    return {"id": new["id"], "password": None if senior else password, "waiting": senior}
+            confirm.ask(c, "access", str(new["id"]), f"Give {name} ({email}), who is new, access as {_describe(body.role, limit)}",
+                        {"role": body.role, "limit": limit and str(limit), "active": True, "first": auth.hash_password(first)}, user)
+    return {"id": new["id"], "password": None if senior else password, "half": first, "waiting": senior}
 
 
 @app.post("/api/users/{user_id}")
@@ -545,9 +551,13 @@ def user_change(user_id: int, body: PersonChange, user: auth.Admin):
         more = body.active and body.role in SENIOR and (
             not old["active"] or old["role"] != body.role or (had is not None and (limit is None or limit > had)))
         if more:  # taking power away is immediate, giving it needs a second person
-            confirm.ask(c, "access", str(user_id), f"Make {old['name']} ({old['email']}) {_describe(body.role, limit)}",
-                        {"role": body.role, "limit": limit and str(limit), "active": True}, user)
-            return {"waiting": True}
+            # Someone may know this person's password from when they had less power, so it is replaced.
+            first = auth.half() if old["role"] != body.role or not old["active"] else None
+            now = _describe(old["role"], had) if old["active"] else "switched off"
+            confirm.ask(c, "access", str(user_id), f"Make {old['name']} ({old['email']}), now {now}, {_describe(body.role, limit)}",
+                        {"role": body.role, "limit": limit and str(limit), "active": True,
+                         "first": first and auth.hash_password(first)}, user)
+            return {"waiting": True, "half": first}
         # An older request must not give back what is being taken away now.
         c.execute("update confirmations set status='replaced', closed_at=now() where kind='access' and subject=%s "
                   "and status='waiting'", (str(user_id),))
@@ -568,8 +578,10 @@ def user_reset(user_id: int, user: auth.Admin):
         if not row:
             raise HTTPException(404, "Person not found.")
         if row["role"] in SENIOR:  # whoever sees the password could sign in as them
-            confirm.ask(c, "password", str(user_id), f"Reset the password for {row['name']} ({row['email']})", {}, user)
-            return {"password": None, "waiting": True}
+            first = auth.half()
+            confirm.ask(c, "password", str(user_id), f"Reset the password for {row['name']} ({row['email']})",
+                        {"first": auth.hash_password(first)}, user)
+            return {"password": None, "half": first, "waiting": True}
         auth.set_password(c, user_id, password, temporary=True)
         db.audit(c, None, user["email"], "password_reset", who=row["email"])
     return {"password": password, "waiting": False}
@@ -582,7 +594,7 @@ def confirmation_list(user: auth.Senior):
 
 @app.post("/api/confirmations/{request_id}")
 def confirmation_decide(request_id: int, body: Close, user: auth.Senior):
-    return {"password": confirm.decide(request_id, user, approve=body.approve)}
+    return {"half": confirm.decide(request_id, user, approve=body.approve)}
 
 
 class Rules(BaseModel):
@@ -615,7 +627,9 @@ def settings_set(body: Rules, user: auth.Admin):
 @app.get("/api/quality")
 def quality(_: Annotated[dict, Depends(auth.current_user)]):
     path = ROOT / "evals" / "reports" / "latest.json"
+    models = llm.providers()
     return {
+        "now": f"{models[0].name}/{models[0].model}" if models else "rules",
         "report": json.loads(path.read_text(encoding="utf-8")) if path.exists() else None,
         "calls": db.rows("select provider, model, purpose, count(*) as calls, "
                          "count(*) filter (where not ok) as failed, "

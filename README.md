@@ -20,7 +20,9 @@ It is built for Indian GST invoices. All companies and documents in this reposit
 | Approver | Also decide up to a personal limit, load records, export |
 | Administrator | Manage people, limits, suppliers and rules, load records, export. Cannot approve invoices. |
 
-New suppliers, supplier phone numbers, approver accounts and looser rules take effect only when a second person confirms them. Changed bank details also need a phone call to the number on record.
+New suppliers, supplier phone numbers, approver accounts and looser rules take effect only when a second person confirms them. Changed bank details also need a phone call to the number on record, and approving a suspected repeat or fraud takes two approvers.
+
+An invoice clears by itself only if different people loaded its order and its receipt, and the order came before the invoice. A company where one person loads everything will review every invoice by hand.
 
 ![The home page: what to do next, and requests that need a second person](docs/images/home.png)
 
@@ -66,17 +68,19 @@ From `uv run python -m evals.run`. The full output is in [`api/evals/reports`](a
 | Values read correctly from text PDFs | 700 of 700 | 699 of 700 |
 | Scans read | 6 of 6, every value right | 0 of 6 |
 
-Scans still always go to a person, because there is no text to check the model against.
+Scans still always go to a person, because there is no text to check the model against. The 36 include 4 scans that could not have cleared for that reason. These figures were measured before the latest security fixes, which only add reasons to stop.
 
 The first Gemini run scored 99.6% on values. Its three misses were errors in the answer key, which held details that were not printed on the page (a replaced bank account and a date with no year). The key was corrected and both readers were scored again.
 
 **Explaining, 33 invoices with a problem** (`uv run python -m evals.explain`)
 
-| Measure | Gemini alone | Shown to the reviewer, after code checks |
-|---|---|---|
-| Right next step | 29 of 33 | 33 of 33 |
-| Suggested approving an invoice that must not be | 1 | 0 |
-| Cited the right clause | 34 of 35 findings | same |
+| Measure | Gemini alone | Shown to the reviewer, after code checks | Template, no model |
+|---|---|---|---|
+| Right next step | 29 of 33 | 33 of 33 | 33 of 33 |
+| Suggested approving an invoice that must not be | 1 | 0 | 0 |
+| Cited the right clause | 34 of 35 findings | same | 35 of 35 |
+
+**The agent does not beat the template here.** The template maps each kind of problem to a question and a next step written by the same author as the test set, so it is hard to beat on these measures. The agent adds explanations specific to the invoice and reads the supplier's own agreement, which this eval does not score. No test invoice has approval as the right answer, so the eval cannot show whether the agent recognises an allowed exception.
 
 In one run the model cited the clause that forbids acting on new bank details, wrote that the supplier must be phoned, and still suggested approval. Code now decides which findings an agreement can excuse at all, and sends suspected fraud and repeats to rejection. That check was written after seeing these cases, so 33 of 33 shows it works on them, not that it would score the same on new ones.
 
@@ -132,7 +136,7 @@ uv run python -m evals.run                    # all 56, paced at 5 a minute. Can
 
 A model run saves each answer, so if a daily limit stops it, the next run continues from there. The score belongs to one model: fallbacks are switched off.
 
-CI runs the tests and the evals on every change, and fails if an invoice with a known problem is ever cleared.
+CI is set up to run the tests and the evals on every change, and to fail if an invoice with a known problem is ever cleared. It has not completed a run yet, because Actions is blocked on the owner's account.
 
 ## Known limits
 
@@ -141,4 +145,4 @@ CI runs the tests and the evals on every change, and fails if an invoice with a 
 - A document that cannot be read has to be handled outside the system. There is no form for typing it in.
 - Records come in as files. There is no live connection to an ERP. The export has not been tried in Tally itself.
 - There is no two-step sign-in, email or automatic deletion of old invoices.
-- The AWS configuration in [`infra`](infra) validates but has never been applied.
+- The AWS configuration in [`infra`](infra) validates but has never been applied. The Docker images have never been built.

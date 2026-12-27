@@ -41,7 +41,7 @@ function Records({ user }: { user: User }) {
   return (
     <>
       <h1>Load records</h1>
-      <p className="under">Export these from Tally or your ERP as Excel or CSV. You see what will change before anything is saved.</p>
+      <p className="under">Export these from Tally or your ERP as Excel or CSV. You see what will change before anything is saved. An invoice clears by itself only if different people loaded its order and its receipt.</p>
       <div className="tabs" role="group" aria-label="What to load">
         {kinds.map((k) => <button key={k} aria-pressed={kind === k} onClick={() => { setKind(k); clear(); }}>{KINDS[k][0]}</button>)}
       </div>

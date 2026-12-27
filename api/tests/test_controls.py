@@ -47,7 +47,7 @@ def test_loading_records_does_not_get_around_an_approval_limit(as_user, send, in
     load(c, "orders", lines("PO-C1", inv))
     load(c, "receipts", received("PO-C1", inv, "C-1"))
     drain()
-    assert state(iid) == ("needs_review", {"RECORDS_LIMIT"})
+    assert state(iid) == ("needs_review", {"RECORDS_LIMIT", "ONE_LOADER", "LATE_ORDER"})
     db.run("update users set approval_limit=null where email='junior@example.com'")
     d = see(as_user("junior"), iid)
     assert not d["can_approve"] and "You loaded" in d["blocked"] and "Meher" not in d["approvers"]
@@ -69,13 +69,16 @@ def test_one_administrator_cannot_create_or_become_an_approver(as_user):
         assert agree(as_user("approver"), approve=False).status_code == 200
         c = as_user("admin")
     boss = db.one("select id, password_hash from users where email='approver@example.com'")
-    assert c.post(f"/api/users/{boss['id']}/reset").json() == {"password": None, "waiting": True}
+    assert c.post(f"/api/users/{boss['id']}/reset").json()["password"] is None
     assert db.one("select password_hash from users where id=%s", boss["id"])["password_hash"] == boss["password_hash"]
     assert agree(as_user("approver")).status_code == 409  # nor may the person it is about
     assert agree(as_user("junior"), approve=False).status_code == 200
     c = as_user("junior")
-    password = agree(c).json()["password"]  # the first request: the second person gets the password
+    second = agree(c).json()["half"]
+    password = f"{r['half']}.{second}"
     c.cookies.clear()
+    for part in (second, r["half"], f"{second}.{r['half']}", f"{second}.{second}"):  # neither of the two can sign in
+        assert c.post("/api/login", json={"email": "fake@example.com", "password": part}).status_code == 401
     assert c.post("/api/login", json={"email": "fake@example.com", "password": password}).status_code == 200
     assert as_user("clerk").get("/api/confirmations").status_code == 403
 
@@ -102,7 +105,7 @@ def test_a_supplier_added_by_one_person_cannot_be_paid(as_user, data):
     i.update(vendor_gstin=gstin, bank_account="123456789012", ifsc="HDFC0001201", po_number="PO-C2",
              invoice_number="S/1", igst=f"{tax:.2f}", cgst="0", sgst="0")
     load(c, "orders", lines("PO-C2", i))
-    load(c, "receipts", received("PO-C2", i, "C-2"))
+    load(as_user("approver"), "receipts", received("PO-C2", i, "C-2"))
     iid = as_user("clerk").post("/api/invoices", files={"file": ("s.pdf", render(case))}).json()["id"]
     drain()
     assert state(iid) == ("needs_review", {"NEW_SUPPLIER"})
@@ -133,9 +136,8 @@ def test_one_receipt_written_three_ways_counts_once(as_user):
 
 
 def test_billing_more_than_was_ordered_is_a_finding(as_user, send, inv):  # noqa: F811
-    c = as_user("approver")
-    load(c, "orders", lines("PO-C6", {**inv, "lines": [{**x, "qty": "1"} for x in inv["lines"]]}))
-    load(c, "receipts", received("PO-C6", inv, "C-6"))
+    load(as_user("admin"), "orders", lines("PO-C6", {**inv, "lines": [{**x, "qty": "1"} for x in inv["lines"]]}))
+    load(as_user("approver"), "receipts", received("PO-C6", inv, "C-6"))
     assert state(send("inv-05", po_number="PO-C6", invoice_number="C/6", invoice_date="2026-10-06"))[1] == {"OVER_ORDERED"}
 
 
@@ -199,10 +201,10 @@ def test_workbooks_built_to_exhaust_the_server_are_refused():
 # Settling
 
 def test_an_invoice_on_hold_never_clears_by_itself(as_user, send, inv):  # noqa: F811
+    load(as_user("admin"), "orders", lines("PO-C9", inv))
     iid = send("inv-05", po_number="PO-C9", invoice_number="C/9", invoice_date="2026-10-09")
     c = as_user("clerk")
     assert c.post(f"/api/invoices/{iid}/hold", json={"on": True, "reason": "goods are defective"}).status_code == 200
-    load(as_user("approver"), "orders", lines("PO-C9", inv))
     load(as_user("approver"), "receipts", received("PO-C9", inv, "C-9"))
     drain()
     assert state(iid) == ("needs_review", {"ON_HOLD"})
@@ -214,7 +216,7 @@ def test_an_invoice_on_hold_never_clears_by_itself(as_user, send, inv):  # noqa:
 def test_goods_are_not_billed_twice_when_the_order_number_is_written_differently(as_user, send, inv):  # noqa: F811
     first = send("inv-05", po_number="po-c10", invoice_number="C/10", invoice_date="2026-10-10")
     assert "NO_PO" in state(first)[1] and decide(as_user, first).status_code == 200
-    load(as_user("approver"), "orders", lines("PO-C10", inv))
+    load(as_user("admin"), "orders", lines("PO-C10", inv))
     load(as_user("approver"), "receipts", received("PO-C10", inv, "C-10"))
     second = send("inv-05", po_number="PO-C10", invoice_number="C/11", invoice_date="2026-10-11")
     assert state(second) == ("needs_review", {"EARLIER_UNMATCHED"})

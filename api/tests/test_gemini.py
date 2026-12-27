@@ -137,6 +137,6 @@ def test_a_clause_cannot_excuse_fraud_or_undelivered_goods(code, shown):
     report = Report(summary="s", suggestion="approve", supplier_message=None, explanations=[
         {"finding": 1, "explanation": "e", "within_agreement": True, "clause_ids": ["ap-policy#6"]}])
     clause = {"title": "t", "heading": "h", "body": "b"}
-    out = check_report(report, [finding], {"ap-policy#6": clause})
+    out = check_report(report, [finding], {"ap-policy#6": clause}, {finding.code: {"ap-policy#6"}})
     assert out["suggestion"] == shown and out["model_suggestion"] == "approve"
     assert out["explanations"][0]["within_agreement"] is (shown == "approve")

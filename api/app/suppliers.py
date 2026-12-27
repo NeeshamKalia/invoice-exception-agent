@@ -61,6 +61,9 @@ def close(change_id: int, user: dict, *, approve: bool) -> int:
         row = _open(c, change_id, "confirmed")
         if approve and user["id"] == row["called_by"]:
             raise Conflict("You made the call, so a different person has to approve the change.")
+        total = c.execute("select total from invoices where id=%s", (row["invoice_id"],)).fetchone()["total"]
+        if approve and user["approval_limit"] is not None and total and total > user["approval_limit"]:
+            raise Conflict("The invoice behind this change is above your approval limit. Someone with a higher limit has to approve it.")
         c.execute("update bank_changes set status=%s, closed_by=%s, closed_at=now() where id=%s",
                   ("approved" if approve else "rejected", user["id"], change_id))
         checked = 0

@@ -155,3 +155,7 @@ create table if not exists confirmations (
   status text not null default 'waiting' check (status in ('waiting','confirmed','refused','replaced')),
   closed_by bigint references users(id), closed_at timestamptz
 );
+alter table po_lines add column if not exists loaded_at timestamptz;
+-- Suspected fraud needs two approvers. The first is kept with the version of the result they saw.
+alter table invoices add column if not exists first_approver bigint references users(id);
+alter table invoices add column if not exists first_seen text;

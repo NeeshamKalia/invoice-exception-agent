@@ -24,14 +24,16 @@ def ask(c, kind: str, subject: str, summary: str, payload: dict, user: dict) -> 
 
 def waiting(user: dict) -> list[dict]:
     return db.rows("select f.id, f.kind, f.summary, f.requested_at, u.name as requester, "
-                   "f.requested_by = %s as mine, (f.kind in ('access','password') and f.subject = %s) as about_me "
+                   "f.payload->'lines' as lines, f.requested_by = %s as mine, "
+                   "(f.kind in ('access','password') and f.subject = %s) as about_me "
                    "from confirmations f join users u on u.id = f.requested_by where f.status = 'waiting' order by f.id",
                    user["id"], str(user["id"]))
 
 
 def decide(request_id: int, user: dict, *, approve: bool) -> str | None:
-    """Returns a temporary password when there is one. The second person sees it, not whoever asked for it."""
-    password = None
+    """Returns the second half of a temporary password when there is one. Whoever asked has the first half, so neither
+    of them can sign in as the new person."""
+    second = None
     with db.pool().connection() as c, c.transaction():
         row = c.execute("select * from confirmations where id=%s for update", (request_id,)).fetchone()
         if not row or row["status"] != "waiting":
@@ -58,11 +60,11 @@ def decide(request_id: int, user: dict, *, approve: bool) -> str | None:
                       (p["role"], p["limit"], p["active"], int(row["subject"])))
         elif approve and kind == "rules":
             save_rules(c, p)
-        if approve and (kind == "password" or p.get("new")):
-            password = temporary_password()
-            auth.set_password(c, int(row["subject"]), password, temporary=True)
+        if approve and p.get("first"):
+            second = auth.half()
+            auth.set_hash(c, int(row["subject"]), p["first"] + "|" + auth.hash_password(second), temporary=True)
         db.audit(c, None, user["email"], "confirmed" if approve else "refused", request=row["summary"])
-    return password
+    return second
 
 
 def save_rules(c, new: dict) -> None:

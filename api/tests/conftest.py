@@ -45,6 +45,20 @@ def client(tmp_path_factory):
         server.cleanup()
 
 
+@pytest.fixture(autouse=True)
+def leave_nothing_behind(request):
+    """Tests share one database, so what one leaves must not change the result of the next."""
+    yield
+    if "client" in request.fixturenames:
+        from app.worker import work_once
+
+        while work_once():
+            pass
+        db.run("update users set approval_limit=100000 where email='junior@example.com'")
+        # Goods paid for without an order make later invoices for similar goods wait, as they should.
+        db.run("update invoices set status='rejected' where status='approved' and match->'findings' @> '[{\"code\": \"NO_PO\"}]'")
+
+
 @pytest.fixture
 def as_user(client):
     def go(role):

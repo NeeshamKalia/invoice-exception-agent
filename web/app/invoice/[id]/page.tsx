@@ -8,7 +8,7 @@ import { day, post, qty, rupees, useApi, when, type Detail, type Finding, type M
 import { Shell } from "../../shell";
 
 const SUGGESTION: Record<Report["suggestion"], string> = {
-  approve: "Suggested: approve, because the agreement allows it",
+  approve: "The assistant suggests approving, because it reads the agreement as allowing this",
   ask_supplier: "Suggested: ask the supplier for a correction",
   reject: "Suggested: reject",
   review: "Suggested: compare these with the document, then decide",
@@ -16,6 +16,7 @@ const SUGGESTION: Record<Report["suggestion"], string> = {
 const ACTION: Record<string, string> = {
   uploaded: "uploaded the file", sent_for_review: "sent it for review", cleared: "cleared it, every check passed",
   approved: "approved it", rejected: "rejected it", processing_failed: "could not process it", retried: "tried again",
+  first_approval: "approved it, and a second approver has to agree", signed_in: "signed in",
   records_changed: "found that our records had changed, and checked it again", held: "put it on hold", released: "took it off hold",
   bank_check_started: "started a check on the new bank details", bank_call_confirmed: "phoned the supplier, who confirmed the new details",
   bank_call_denied: "phoned the supplier, who did not confirm the new details", bank_change_approved: "approved the new bank details",
@@ -127,7 +128,7 @@ function Findings({ findings, report, locked }: { findings: Finding[]; report: R
                 <p className="versus">Expected {f.expected}, invoice shows <mark>{f.actual}</mark></p>
               ) : f.actual && <p className="versus">Invoice shows <mark>{f.actual}</mark></p>}
               <p>{x?.explanation ?? f.detail}</p>
-              {x?.within_agreement && <p className="good">The clause below allows this.</p>}
+              {x?.within_agreement && <p className="good">The assistant reads the clause below as allowing this. Check that you agree.</p>}
               {x?.clause_ids.map((id) => {
                 const c = report?.clauses[id];
                 return c && (
@@ -176,6 +177,8 @@ function Decide({ d, reload }: { d: Detail; reload: () => void }) {
   return (
     <section className="decide" aria-label={d.can_decide ? "Your decision" : "Waiting"}>
       {!d.can_decide && <p>{names ? <><strong>{names}</strong> can decide this invoice.</> : "No approver has a high enough limit for this invoice. An administrator can change that in Settings."}</p>}
+      {d.first_approval && <p><strong>{d.first_approval} has approved this.</strong> It is paid only if a second approver agrees.</p>}
+      {d.can_approve && d.needs_two && !d.first_approval && <p>This may be fraud or a double payment, so approving it takes two approvers. You would be the first.</p>}
       <label htmlFor="note">{d.can_decide ? "Reason for your decision" : "What are you waiting for?"}</label>
       <textarea id="note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
         aria-describedby={error ? "decide-error" : undefined} />

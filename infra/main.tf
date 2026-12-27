@@ -20,6 +20,11 @@ variable "certificate_arn" {
   description = "ACM certificate for the site's domain, in the same region"
 }
 variable "buyer_gstin" { type = string }
+variable "running" {
+  type        = bool
+  default     = false
+  description = "Leave false for the first apply. Then push both images, add the model key to its secret, and set true."
+}
 variable "image_tag" {
   type    = string
   default = "latest"
@@ -190,6 +195,14 @@ resource "aws_iam_role" "api" {
   name_prefix        = "${var.name}-api-"
   assume_role_policy = data.aws_iam_policy_document.assume.json
 }
+resource "aws_iam_role_policy" "shell" {
+  role = aws_iam_role.api.id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [{
+    Effect = "Allow", Resource = "*",
+    Action = ["ssmmessages:CreateControlChannel", "ssmmessages:CreateDataChannel",
+    "ssmmessages:OpenControlChannel", "ssmmessages:OpenDataChannel"]
+  }] })
+}
 resource "aws_iam_role_policy" "files" {
   role = aws_iam_role.api.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [{
@@ -274,8 +287,8 @@ locals {
   }
   services = {
     web    = { image = "web", cpu = 256, memory = 512, port = 3100, command = null, env = {}, secrets = {} }
-    api    = { image = "api", cpu = 512, memory = 1024, port = 8100, command = null, env = merge(local.env, { RUN_WORKER = "false" }), secrets = local.secrets }
-    worker = { image = "api", cpu = 512, memory = 1024, port = null, command = ["python", "-m", "app.worker"], env = local.env, secrets = local.secrets }
+    api    = { image = "api", cpu = 512, memory = 3072, port = 8100, command = null, env = merge(local.env, { RUN_WORKER = "false" }), secrets = local.secrets }
+    worker = { image = "api", cpu = 512, memory = 3072, port = null, command = ["python", "-m", "app.worker"], env = local.env, secrets = local.secrets }
   }
 }
 
@@ -307,8 +320,11 @@ resource "aws_ecs_service" "app" {
   name            = each.key
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.app[each.key].arn
-  desired_count   = 1
+  desired_count   = var.running ? 1 : 0
   launch_type     = "FARGATE"
+  # Needed once, to create the first users. The database cannot be reached from outside:
+  # aws ecs execute-command --cluster milaan --task ID --container api --interactive --command "python -m app.users ..."
+  enable_execute_command = each.key == "api"
   network_configuration {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.tasks.id]

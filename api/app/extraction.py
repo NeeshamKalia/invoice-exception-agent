@@ -180,13 +180,18 @@ NOT_ACCOUNT = re.compile(r"(?:phone|mobile|mob|tel|contact|e-?way|ack|irn|cin|ve
 def bank_details(text: str) -> tuple[list[str], list[str]]:
     """Every account number and IFSC in the text, so one the reader missed is still compared."""
     accounts = set()
-    for m in re.finditer(r"(?<![\w./-])\d(?:[ -]?\d){8,17}(?![\w/]|\.\d)", text):
+    for m in re.finditer(r"(?<!\w)(?<!\d[./-])\d(?:[ -]?\d){8,17}(?![\w/]|\.\d)", text):
         digits, before = re.sub(r"\D", "", m[0]), text[max(0, m.start() - 40):m.start()]
         labelled = re.search(r"(?:a/?c|acc(?:oun)?t)\b[^\d\n]{0,25}$", before, re.I)
+        if not labelled and re.search(r"[A-Za-z][/-]$", before):
+            continue  # part of a code such as PO-2026-10461
         mobile = len(digits) == 10 and digits[0] in "6789"
         if labelled or not (mobile or NOT_ACCOUNT.search(before)):
             accounts.add(digits)
-    return sorted(accounts), sorted(set(re.findall(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", text.upper())))
+    codes = set(re.findall(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", text.upper()))
+    # Written with a gap it looks like many other things, so then it needs its label.
+    codes |= {a + b for a, b in re.findall(r"IFSC[^\n]{0,20}?\b([A-Z]{4})[ -]+(0[A-Z0-9]{6})\b", text.upper())}
+    return sorted(accounts), sorted(codes)
 
 
 def several_invoices(text: str) -> bool:

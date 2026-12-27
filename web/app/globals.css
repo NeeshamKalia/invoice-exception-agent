@@ -157,6 +157,8 @@ section > button + .quiet { margin-top: .5rem; }
 .check input { width: 1.25rem; height: 1.25rem; }
 .panel { background: var(--sheet); border: 1px solid var(--rule); padding: 1.25rem; margin-bottom: 1rem; }
 .panel p { max-width: 80ch; }
+.tasks .short { max-height: 16rem; overflow-y: auto; margin: .5rem 0; padding-left: 1.25rem; }
+.tasks .short li { padding: .15rem 0; border: 0; background: none; }
 .panel .short { max-height: 18rem; overflow-y: auto; }
 .narrow { display: grid; gap: 1rem; max-width: 24rem; justify-items: start; }
 .narrow label { width: 100%; }

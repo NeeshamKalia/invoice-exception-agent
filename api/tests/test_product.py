@@ -137,6 +137,7 @@ def bank(as_user, send):  # noqa: F811
 
 def test_changed_bank_details_lock_approval_until_two_people_agree(as_user, bank):
     iid, vendor = bank
+    db.run("update users set approval_limit=null where email='junior@example.com'")
     assert decide(as_user, iid).status_code == 409
     c = as_user("approver")
     change = c.post(f"/api/invoices/{iid}/bank-change").json()["id"]

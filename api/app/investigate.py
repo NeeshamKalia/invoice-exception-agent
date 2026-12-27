@@ -58,7 +58,8 @@ NO_CONTACT = {"BANK_CHANGED", "SUSPICIOUS_TEXT"}
 # The only findings an agreement can excuse. For anything else, a cited clause never makes it acceptable.
 EXCUSABLE = {"PRICE_VARIANCE", "UNMATCHED_LINE", "HSN_DIFFERS", "HIGH_VALUE"}
 INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT", "EARLIER_UNMATCHED", "DATE_MISSING", "BANK_MISSING",
-            "SEVERAL_INVOICES", "OWN_RECORDS", "NEW_SUPPLIER", "RECORDS_LIMIT", "ON_HOLD"}
+            "SEVERAL_INVOICES", "OWN_RECORDS", "NEW_SUPPLIER", "RECORDS_LIMIT", "ON_HOLD", "ONE_LOADER",
+            "LATE_ORDER"}
 
 
 def _message(inv: Invoice, findings: list[Finding]) -> str:
@@ -124,7 +125,13 @@ def _tools(inv: Invoice, refs: Refs, vendor_id: str | None, seen: dict, invoice_
     return {name: llm.Tool(name, desc, args, run) for name, desc, args, run in specs}
 
 
-def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
+def relevant(findings: list[Finding], vendor_id: str | None) -> dict[str, set]:
+    """The clauses our own search returns for each kind of problem. Only these can support calling it acceptable."""
+    return {code: {c["id"] for c in retrieval.search(QUESTIONS[code], vendor_id, 3)}
+            for code in {f.code for f in findings} & EXCUSABLE}
+
+
+def check_report(report: Report, findings: list[Finding], seen: dict, supports: dict[str, set]) -> dict:
     """Holds the model to its evidence. Only clauses it actually retrieved may be cited."""
     warnings, by_number = [], {}
     for e in report.explanations:
@@ -134,7 +141,8 @@ def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
         real = [c for c in e.clause_ids if c in seen]
         if len(real) < len(e.clause_ids):
             warnings.append(f"The assistant cited a rule it had not looked up for “{findings[e.finding - 1].title}”. We removed it.")
-        allowed = e.within_agreement and bool(real) and findings[e.finding - 1].code in EXCUSABLE
+        code = findings[e.finding - 1].code
+        allowed = e.within_agreement and code in EXCUSABLE and bool(set(real) & supports.get(code, set()))
         if e.within_agreement and real and not allowed:
             warnings.append(f"The assistant called “{findings[e.finding - 1].title}” acceptable. That is not allowed for this problem, "
                             "so it is still open.")
@@ -185,4 +193,4 @@ def investigate(inv: Invoice, result: MatchResult, refs: Refs, invoice_id: int |
         fallback = by_rules(inv, result, vendor_id)
         fallback["warnings"].append("The assistant was unavailable. These are the automatic checks only.")
         return fallback
-    return {**check_report(report, result.findings, seen), "steps": ctx.steps, "engine": engine}
+    return {**check_report(report, result.findings, seen, relevant(result.findings, vendor_id)), "steps": ctx.steps, "engine": engine}

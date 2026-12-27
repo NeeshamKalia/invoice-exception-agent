@@ -20,7 +20,7 @@ from .config import settings
 from .extraction import Unreadable, extract
 from .investigate import investigate
 from .matching import match, norm_number, priority
-from .models import Finding, Invoice, MatchResult, PastInvoice, POLine, PurchaseOrder, Refs, Vendor
+from .models import Finding, Invoice, LooseLine, MatchResult, PastInvoice, POLine, PurchaseOrder, Refs, Vendor
 
 log = logging.getLogger("workflow")
 
@@ -63,6 +63,11 @@ def load_refs(conn, inv: Invoice, invoice_id: int) -> Refs:
                                     unplaced=sorted(set(unplaced)))
             who = loaders(conn, number)
             refs.loaders = [u["id"] for u in who]
+            by = conn.execute("select exists (select 1 from po_lines p join receipts r on r.po_number = p.po_number "
+                              "and r.imported_by = p.imported_by where p.po_number = %s) as one, "
+                              "exists (select 1 from po_lines p join invoices i on i.id = %s where p.po_number = %s "
+                              "and p.loaded_at > i.created_at) as late", (number, invoice_id, number)).fetchone()
+            refs.one_loader, refs.late_order = by["one"], by["late"]
             refs.loader_limit = min((u["approval_limit"] for u in who if u["approval_limit"] is not None), default=None)
             refs.po_vendor = Vendor(**conn.execute("select * from vendors where id = %s",
                                                    (lines[0]["vendor_id"],)).fetchone())
@@ -73,6 +78,11 @@ def load_refs(conn, inv: Invoice, invoice_id: int) -> Refs:
             "and invoice_number is not null and total is not null and status <> 'rejected' "
             "and (id < %s or status in ('cleared','approved','posted'))",
             (refs.vendor.id, refs.vendor.gstin, invoice_id, invoice_id))]
+        refs.loose = [LooseLine(**x) for x in conn.execute(
+            "select i.invoice_number, m->>'sku' as sku, m->>'description' as description, m->>'invoiced' as qty, "
+            "m->>'invoice_price' as price from invoices i, jsonb_array_elements(i.match->'lines') m "
+            "where (i.vendor_id = %s or i.data->>'vendor_gstin' = %s) and i.id <> %s and i.status in ('cleared','approved') "
+            "and m->>'ordered' is null", (refs.vendor.id, refs.vendor.gstin, invoice_id))]
     this = conn.execute("select uploaded_by, held_at from invoices where id = %s", (invoice_id,)).fetchone()
     refs.own_records = this["uploaded_by"] in refs.loaders
     refs.held = this["held_at"] is not None
@@ -161,7 +171,12 @@ LOCKED = {
     "BANK_CHANGED": "The bank details are not ours. Phone the supplier and have a second person confirm the change, "
                     "or reject the invoice.",
     "NEW_SUPPLIER": "This supplier is new. A second approver or administrator has to confirm it on the home page first.",
+    "UNKNOWN_VENDOR": "This supplier is not on record, so nobody has checked who would be paid. An administrator has to add it first.",
+    "GSTIN_INVALID": "The supplier cannot be identified without a valid GSTIN. Ask for a corrected invoice, or reject this one.",
 }
+# These may be fraud. A reason can be good enough, but not on one person's word.
+TWO_PEOPLE = {"DUPLICATE", "SUSPICIOUS_TEXT", "OWN_RECORDS"}
+APPROVED_FIRST = "You have approved this. It may be fraud or a double payment, so a second approver has to agree."
 
 
 LOADED = "You loaded this order or its receipts, so someone else has to approve the invoice."
@@ -186,9 +201,10 @@ def recheck(conn, where: str, *args) -> int:
 
 
 def settle(invoice_id: int, status: str, actor: str, *, was: str, user: dict | None = None, note=None,
-           seen: str | None = None) -> bool:
+           seen: str | None = None) -> bool | None:
     """Matches again under a lock, then changes status and writes the audit entry in one transaction.
-    Returns False, changing nothing, if the findings are no longer the ones that were shown."""
+    Returns False, changing nothing, if the findings are no longer the ones that were shown, and None if a second
+    approver still has to agree."""
     with db.pool().connection() as c, c.transaction():
         row = c.execute("select status, data, match from invoices where id=%s", (invoice_id,)).fetchone()
         shown = row["match"]["findings"] if row["match"] else []
@@ -212,6 +228,16 @@ def settle(invoice_id: int, status: str, actor: str, *, was: str, user: dict | N
             # A person who approves an invoice on hold has decided to end the hold.
             if any(f not in shown and not (user and f["code"] == "ON_HOLD") for f in now):
                 return False
+            if user and TWO_PEOPLE & {f["code"] for f in shown}:
+                # Read again: the lock above may have waited for the first approver.
+                first = c.execute("select first_approver, first_seen from invoices where id=%s and status=%s",
+                                  (invoice_id, was)).fetchone()
+                if first and first["first_seen"] == seen and first["first_approver"] == user["id"]:
+                    raise Conflict(APPROVED_FIRST)
+                if first and first["first_seen"] != seen:
+                    c.execute("update invoices set first_approver=%s, first_seen=%s where id=%s", (user["id"], seen, invoice_id))
+                    db.audit(c, invoice_id, actor, "first_approval", note=note)
+                    return None
         if not c.execute("update invoices set status=%s, decided_by=%s, decided_at=now(), decision_note=%s "
                          "where id=%s and status=%s", (status, user and user["id"], note, invoice_id, was)).rowcount:
             current = c.execute("select status from invoices where id=%s", (invoice_id,)).fetchone()["status"]
@@ -303,7 +329,10 @@ def decide(invoice_id: int, *, action: str, note: str, user: dict, seen: str) ->
     """The database transaction is the decision. Closing the workflow afterwards is bookkeeping, so a
     failure there cannot lose or repeat it."""
     status = "approved" if action == "approve" else "rejected"
-    if not settle(invoice_id, status, user["email"], was="needs_review", user=user, note=note, seen=seen):
+    done = settle(invoice_id, status, user["email"], was="needs_review", user=user, note=note, seen=seen)
+    if done is None:
+        return "needs_review"
+    if not done:
         with db.pool().connection() as c, c.transaction():
             recheck(c, "id = %s", invoice_id)
         raise Conflict("Our records changed since this invoice was checked. It is being checked again: "

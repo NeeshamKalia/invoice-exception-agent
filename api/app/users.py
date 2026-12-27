@@ -19,4 +19,6 @@ if __name__ == "__main__":
            "set name = excluded.name, role = excluded.role, password_hash = excluded.password_hash, active = true, "
            "session_version = users.session_version + 1",
            a.email.lower(), a.name, a.role, hash_password(password))
+    with db.pool().connection() as c:
+        db.audit(c, None, "server", "user_set_on_server", who=a.email.lower(), role=a.role)
     print("Saved.")

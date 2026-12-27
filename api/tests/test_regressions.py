@@ -28,7 +28,8 @@ def send(as_user, data):
         c = as_user("clerk")
         r = c.post("/api/invoices", files={"file": (f"{case_id}-copy.pdf", render(case))})
         assert r.status_code == 202, r.text
-        worker.work_once()
+        while worker.work_once():
+            pass
         return r.json()["id"]
 
     return go

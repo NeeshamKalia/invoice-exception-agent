@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 SECONDS = 30
-MEMORY = 1024 * 1024 * 1024
+MEMORY = 768 * 1024 * 1024
 MB = 1024 * 1024
 MAX_SHEETS, MAX_STYLES, MAX_ROW = 40 * MB, 2 * MB, 50_000
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]")

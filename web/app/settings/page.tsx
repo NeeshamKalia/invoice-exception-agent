@@ -5,7 +5,9 @@ import { post, rupees, useApi, type Role, type User } from "@/lib/api";
 import { Shell } from "../shell";
 
 type Person = { id: number; email: string; name: string; role: Role; approval_limit: string | null; active: boolean; must_change_password: boolean };
-type Answer = { waiting: boolean; password?: string | null };
+type Answer = { waiting: boolean; password?: string | null; half?: string | null };
+type Secret = { name: string; password?: string | null; half?: string | null };
+const secretOf = (name: string, r?: Answer): Secret | null => (r?.password || r?.half ? { name, password: r.password, half: r.half } : null);
 type Config = {
   rules: { price_tolerance_pct: string; auto_clear_limit: string }; buyer_gstin: string; storage: string; tracing: boolean;
   models: { name: string; model: string; free: boolean }[];
@@ -71,7 +73,7 @@ function Limits({ c, admin, reload }: { c: Config; admin: boolean; reload: () =>
 function People({ me }: { me: User }) {
   const { data, error: failed, reload } = useApi<{ items: Person[] }>("/users");
   const [edit, setEdit] = useState<number | "new" | null>(null);
-  const [secret, setSecret] = useState<{ name: string; password: string } | null>(null);
+  const [secret, setSecret] = useState<Secret | null>(null);
   const [error, setError] = useState("");
   const [asked, setAsked] = useState(false);
   const reset = async (p: Person) => {
@@ -79,7 +81,7 @@ function People({ me }: { me: User }) {
     try {
       const r = await post<Answer>(`/users/${p.id}/reset`, {});
       setAsked(r.waiting);
-      setSecret(r.password ? { name: p.name, password: r.password } : null);
+      setSecret(secretOf(p.name, r));
       reload();
     } catch (e) { setError((e as Error).message); }
   };
@@ -90,17 +92,18 @@ function People({ me }: { me: User }) {
       {asked && <p className="good" role="status">{ASKED}</p>}
       {secret && (
         <div className="notice ok" role="status">
-          <p>Give {secret.name} this temporary password. It is shown only once, and they choose their own when they sign in.</p>
-          <p><code>{secret.password}</code></p>
+          {secret.password ? <p>Give {secret.name} this temporary password. It is shown only once, and they choose their own when they sign in.</p>
+            : <p>This is the <strong>first half</strong> of a temporary password for {secret.name}. It is shown only once. Whoever confirms gets the second half. Each of you gives your half to {secret.name}, who types both with a dot between them, like first.second.</p>}
+          <p><code>{secret.password ?? secret.half}</code></p>
           <button onClick={() => setSecret(null)}>Done</button>
         </div>
       )}
-      {edit === "new" && <Form done={(name, r) => { setEdit(null); if (r) { setAsked(r.waiting); setSecret(r.password ? { name, password: r.password } : null); reload(); } }} />}
+      {edit === "new" && <Form done={(name, r) => { setEdit(null); if (r) { setAsked(r.waiting); setSecret(secretOf(name, r)); reload(); } }} />}
       {data && (
         <div className="scroll"><table className="ledger cards">
           <thead><tr><th>Person</th><th>Role</th><th className="n">Can approve up to</th><th>Access</th><th><span className="sr">Actions</span></th></tr></thead>
           <tbody>{data.items.map((p) => edit === p.id ? (
-            <tr key={p.id}><td colSpan={5}><Form p={p} done={(_, r) => { setEdit(null); setAsked(!!r?.waiting); reload(); }} /></td></tr>
+            <tr key={p.id}><td colSpan={5}><Form p={p} done={(name, r) => { setEdit(null); setAsked(!!r?.waiting); setSecret(secretOf(name, r)); reload(); }} /></td></tr>
           ) : (
             <tr key={p.id}>
               <td><strong>{p.name}</strong><small>{p.email}</small></td>

@@ -1,5 +1,6 @@
 """Masking for logs and traces, and detection of text aimed at automated systems."""
 
+import logging
 import re
 
 _MASKS = [
@@ -41,3 +42,23 @@ def suspicious(text: str) -> str | None:
         if _INJECTION.search(line):
             return line.strip()[:300]
     return None
+
+
+class _Masked(logging.Formatter):
+    """Masks the finished line, so tracebacks are covered as well as messages."""
+
+    def __init__(self, inner: logging.Formatter):
+        super().__init__()
+        self.inner = inner
+
+    def format(self, record: logging.LogRecord) -> str:
+        return mask(self.inner.format(record))
+
+
+def mask_logs() -> None:
+    """Call once in every process that logs: the API and the worker."""
+    logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    for name in ("", "uvicorn", "uvicorn.access"):
+        for handler in logging.getLogger(name).handlers:
+            if not isinstance(handler.formatter, _Masked):
+                handler.setFormatter(_Masked(handler.formatter or logging.Formatter()))

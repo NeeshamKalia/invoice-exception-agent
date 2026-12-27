@@ -6,7 +6,7 @@ import sys
 import threading
 
 SECONDS = 20
-MEMORY = 1024 * 1024 * 1024
+MEMORY = 768 * 1024 * 1024
 WIDTH, LONGEST = 1400, 4000
 _two_at_a_time = threading.BoundedSemaphore(2)
 

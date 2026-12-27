@@ -57,11 +57,11 @@ function Reports() {
             <label>To<input type="date" name="end" value={end} min={start} required onChange={(e) => setEnd(e.target.value)} /></label>
             <button className="primary">Download register</button>
           </form>
-          <h2 className="gap">Has the record been altered?</h2>
+          <h2 className="gap">Check the log</h2>
           {chain && (chain.broken === 0
-            ? <p className="good">No. All {chain.entries.toLocaleString("en-IN")} entries match their seals.</p>
-            : <p className="error">Yes. {plural(chain.broken, "entry", "entries")} no longer match. Tell your auditor and your IT team.</p>)}
-          <p>Every entry is sealed together with the one before it, so changing an old entry breaks the seals after it. Keep the registers you download: they hold the seals as they were on that day.</p>
+            ? <p className="good">No changes found. All {chain.entries.toLocaleString("en-IN")} entries match their seals.</p>
+            : <p className="error">Something was changed. {plural(chain.broken, "entry", "entries")} no longer match. Tell your auditor and your IT team.</p>)}
+          <p>Every entry is sealed together with the one before it, so changing an old entry breaks the seals after it. This compares the log with itself. To be sure nobody rebuilt it, compare a register you downloaded earlier: its entries and seals must be the same in a new one.</p>
         </section>
       </div>
     </>

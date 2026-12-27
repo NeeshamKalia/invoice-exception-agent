@@ -21,6 +21,9 @@ def hash_password(password: str) -> str:
 
 
 def check_password(password: str, stored: str) -> bool:
+    if "|" in stored:  # two halves, each known to a different person until the owner chooses a password
+        halves = zip((password.partition(".")[::2]), stored.split("|"), strict=True)
+        return all([check_password(p, s) for p, s in halves])
     salt, digest = stored.split("$")
     return hmac.compare_digest(hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **_N).hex(), digest)
 
@@ -99,10 +102,22 @@ Senior = Annotated[dict, Depends(senior)]
 Admin = Annotated[dict, Depends(admin)]
 
 
-def set_password(conn, user_id: int, password: str, *, temporary: bool) -> dict:
+def half() -> str:
+    return secrets.token_hex(6)
+
+
+def signed_out(conn, user_id: int) -> None:
+    conn.execute("update users set session_version=session_version+1 where id=%s", (user_id,))
+
+
+def set_hash(conn, user_id: int, stored: str, *, temporary: bool) -> dict:
     """Raising the session version signs out every other device."""
     return conn.execute("update users set password_hash=%s, must_change_password=%s, session_version=session_version+1 "
-                        "where id=%s returning *", (hash_password(password), temporary, user_id)).fetchone()
+                        "where id=%s returning *", (stored, temporary, user_id)).fetchone()
+
+
+def set_password(conn, user_id: int, password: str, *, temporary: bool) -> dict:
+    return set_hash(conn, user_id, hash_password(password), temporary=temporary)
 
 
 def same_site(request: Request) -> None:

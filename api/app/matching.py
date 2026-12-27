@@ -5,13 +5,14 @@ from decimal import ROUND_HALF_UP, Decimal
 from difflib import SequenceMatcher
 
 from .gst import valid_gstin
-from .models import Finding, Invoice, Line, LineMatch, MatchResult, PurchaseOrder, Refs
+from .models import Finding, Invoice, Line, LineMatch, LooseLine, MatchResult, PurchaseOrder, Refs
 
 PAISA = Decimal("0.01")
 # 0 may be fraud or a double payment, 1 is wrong money or goods, 2 needs a look. Decides what is shown first.
 PRIORITY = {"BANK_CHANGED": 0, "SUSPICIOUS_TEXT": 0, "DUPLICATE": 0, "OWN_RECORDS": 0, "NEW_SUPPLIER": 0} | dict.fromkeys(
     ("NO_TEXT_LAYER", "HIGH_VALUE", "DATE_MISSING", "BANK_MISSING", "EARLIER_UNMATCHED", "HSN_DIFFERS",
-     "ITEM_DIFFERS", "UNMATCHED_LINE", "NOT_ON_DOCUMENT", "RECORDS_LIMIT", "ON_HOLD"), 2)
+     "ITEM_DIFFERS", "UNMATCHED_LINE", "NOT_ON_DOCUMENT", "RECORDS_LIMIT", "ON_HOLD", "ONE_LOADER",
+     "LATE_ORDER"), 2)
 ROUNDING = Decimal("1.00")  # invoices are commonly rounded to the nearest rupee
 
 
@@ -75,6 +76,13 @@ def pair_line(line: Line, po: PurchaseOrder, used: set[int]) -> int | None:
     if len(scored) > 1 and scored[0][0] - scored[1][0] < 0.08:
         return None  # two PO lines look equally likely: a person decides
     return scored[0][1]
+
+
+def looks_like(old: LooseLine, line: Line) -> bool:
+    if old.sku and line.sku and norm_number(old.sku) == norm_number(line.sku):
+        return True
+    return (old.qty, old.price) == (line.qty, line.unit_price) or (
+        sizes(old.description) == sizes(line.description) and similarity(old.description, line.description) >= 0.6)
 
 
 def match(
@@ -160,6 +168,16 @@ def match(
     if po and po.unplaced:
         add("EARLIER_UNMATCHED", "review", "An earlier invoice on this order has an unmatched item",
             f"Check that {', '.join(po.unplaced[:3])} did not already bill these goods under another name.")
+    elif po and (earlier := sorted({x.invoice_number or "an invoice with no number" for x in refs.loose
+                                    if any(looks_like(x, line) for line in inv.lines)})):
+        add("EARLIER_UNMATCHED", "review", "Similar goods were paid for without an order",
+            f"Check that {', '.join(earlier[:3])} did not already bill these goods.")
+    if refs.one_loader:
+        add("ONE_LOADER", "review", "One person loaded both the order and the receipt",
+            "Nobody else has confirmed that these goods were ordered and arrived. Load them as two people to let such invoices clear.")
+    if refs.late_order:
+        add("LATE_ORDER", "review", "The order was loaded or changed after the invoice arrived",
+            "Check that the order was agreed before the invoice, and was not written to fit it.")
 
     used: set[int] = set()
     claimed: dict[int, Decimal] = {}

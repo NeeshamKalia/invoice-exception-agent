@@ -167,13 +167,13 @@ def _order(c, r: dict, user: dict, notes: list) -> str:
     new = (r["description"], r["hsn"], r["qty"], r["unit_price"], r["gst_rate"])
     if not old:
         c.execute("insert into po_lines (po_number, line_no, vendor_id, sku, description, hsn, qty, unit_price, gst_rate, "
-                  "imported_by) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  "imported_by, loaded_at) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())",
                   (lines[0]["po_number"] if lines else number_, max((x["line_no"] for x in lines), default=0) + 1,
                    vendor["id"], r["sku"], *new, user["id"]))
         return "added"
     if (old["description"], old["hsn"], old["qty"], old["unit_price"], old["gst_rate"]) == new:
         return "same"
-    c.execute("update po_lines set description=%s, hsn=%s, qty=%s, unit_price=%s, gst_rate=%s, imported_by=%s "
+    c.execute("update po_lines set description=%s, hsn=%s, qty=%s, unit_price=%s, gst_rate=%s, imported_by=%s, loaded_at=now() "
               "where po_number=%s and line_no=%s", (*new, user["id"], old["po_number"], old["line_no"]))
     notes.append({"order": old["po_number"], "item": old["sku"], "qty": [str(old["qty"]), str(r["qty"])],
                   "rate": [str(old["unit_price"]), str(r["unit_price"])]})
@@ -324,10 +324,8 @@ def _ask_about_suppliers(c, notes: list[tuple[str, str]], user: dict) -> None:
     new = {g: name for g, name in notes if g not in asked}
     if not new:
         return
-    names = list(new.values())
-    more = f" and {len(names) - 5} more" if len(names) > 5 else ""
     rows = c.execute("select name, gstin, right(bank_account, 4) as last, ifsc, phone from vendors where gstin = any(%s) order by name",
-                     (list(new)[:5],)).fetchall()
-    text = "; ".join(f"{r['name']} (GSTIN {r['gstin']}, account ending {r['last']}, IFSC {r['ifsc']}, phone {r['phone']})" for r in rows)
-    confirm.ask(c, "suppliers", min(new), f"Add {len(names)} supplier{'s' if len(names) > 1 else ''}: {text}{more}",
-                {"gstins": list(new)}, user)
+                     (list(new),)).fetchall()
+    shown = [f"{r['name']}: GSTIN {r['gstin']}, account ending {r['last']}, IFSC {r['ifsc']}, phone {r['phone']}" for r in rows]
+    confirm.ask(c, "suppliers", min(new), f"Add {len(rows)} supplier{'s' if len(rows) > 1 else ''}",
+                {"gstins": list(new), "lines": shown}, user)

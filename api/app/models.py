@@ -71,6 +71,16 @@ class PastInvoice(BaseModel):
     status: str = "posted"
 
 
+class LooseLine(BaseModel):
+    """A line on a settled invoice that was never matched to an order, so nothing counts it as billed."""
+
+    invoice_number: str | None
+    sku: str | None
+    description: str
+    qty: Decimal
+    price: Decimal
+
+
 class Refs(BaseModel):
     """Everything the matcher compares an invoice with. Loaded from Postgres or from eval JSON."""
 
@@ -83,6 +93,9 @@ class Refs(BaseModel):
     # Who loaded this order or its receipts, and the lowest approval limit among them.
     loaders: list[int] = Field(default_factory=list)
     loader_limit: Decimal | None = None
+    one_loader: bool = False  # one person loaded both the order and a receipt for it
+    late_order: bool = False  # the order was loaded or changed after this invoice arrived
+    loose: list[LooseLine] = Field(default_factory=list)
     held: bool = False
 
 

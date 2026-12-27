@@ -25,6 +25,8 @@ def submit(pdf: bytes, filename: str, user: dict) -> int | None:
     key = hashlib.sha256(pdf).hexdigest()
     storage.put(key, pdf)
     with db.pool().connection() as c, c.transaction():
+        # A file that was rejected may be sent again: rejecting by mistake must not be final. It is checked from the start.
+        c.execute("update invoices set sha256=null where sha256=%s and status='rejected'", (key,))
         row = c.execute("insert into invoices (sha256, filename, file_key, status, uploaded_by) "
                         "values (%s,%s,%s,'queued',%s) on conflict (sha256) do nothing returning id",
                         (key, filename, key, user["id"])).fetchone()
