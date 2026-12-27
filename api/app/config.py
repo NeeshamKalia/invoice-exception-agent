@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     buyer_gstin: str = ""
     max_upload_bytes: int = 10 * 1024 * 1024
     max_pages: int = 20
+    max_import_rows: int = 5000
 
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""

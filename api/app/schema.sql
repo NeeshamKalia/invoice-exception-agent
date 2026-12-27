@@ -63,3 +63,79 @@ $$ begin raise exception 'audit_log is append-only'; end $$;
 drop trigger if exists audit_no_change on audit_log;
 create trigger audit_no_change before update or delete or truncate on audit_log
   for each statement execute function audit_is_append_only();
+
+-- Added after the first version. Every statement can run again safely.
+alter table users drop constraint if exists users_role_check;
+alter table users add constraint users_role_check check (role in ('clerk','approver','admin'));
+alter table users add column if not exists approval_limit numeric;  -- null: no limit
+alter table users add column if not exists active boolean not null default true;
+alter table users add column if not exists must_change_password boolean not null default false;
+alter table users add column if not exists session_version int not null default 0;
+
+alter table vendors add column if not exists phone text;
+alter table vendors add column if not exists phone_changed_at timestamptz;
+alter table po_lines add column if not exists imported_by bigint references users(id);
+
+alter table invoices add column if not exists priority int not null default 2;
+alter table invoices add column if not exists hold_reason text;
+alter table invoices add column if not exists held_by bigint references users(id);
+alter table invoices add column if not exists held_at timestamptz;
+alter table invoices add column if not exists export_id bigint;
+alter table invoices add column if not exists run int not null default 0;
+
+create table if not exists rules (key text primary key, value numeric not null);
+
+create table if not exists bank_changes (
+  id bigserial primary key, vendor_id text not null references vendors(id), invoice_id bigint references invoices(id),
+  bank_account text not null, ifsc text not null,
+  requested_by bigint not null references users(id), requested_at timestamptz not null default now(),
+  phone text, person text, note text, called_by bigint references users(id), called_at timestamptz,
+  status text not null default 'open' check (status in ('open','confirmed','approved','rejected')),
+  closed_by bigint references users(id), closed_at timestamptz
+);
+create unique index if not exists bank_changes_one_open on bank_changes (vendor_id) where status in ('open','confirmed');
+
+create table if not exists imports (
+  id bigserial primary key, kind text not null, filename text not null, user_id bigint not null references users(id),
+  at timestamptz not null default now(), added int not null, changed int not null, same int not null,
+  rejected jsonb not null default '[]'
+);
+create table if not exists receipts (
+  grn_number text not null, po_number text not null, sku text not null, qty numeric not null, received_on date,
+  imported_by bigint references users(id), primary key (grn_number, po_number, sku)
+);
+create table if not exists gstr2b (
+  gstin text not null, number_key text not null, invoice_number text not null, invoice_date date,
+  taxable numeric not null, tax numeric not null, primary key (gstin, number_key)
+);
+create table if not exists exports (
+  id bigserial primary key, user_id bigint not null references users(id), at timestamptz not null default now()
+);
+
+-- Each entry carries a hash of itself and the one before, so a changed or missing entry breaks the chain
+-- even for someone who can switch the trigger off.
+alter table audit_log add column if not exists hash text;
+create or replace function audit_hash(prev text, id bigint, invoice_id bigint, actor text, action text, detail jsonb,
+  at timestamptz) returns text language sql immutable as
+$$ select encode(sha256(convert_to(jsonb_build_array(prev, id, invoice_id, actor, action, detail,
+     extract(epoch from at))::text, 'UTF8')), 'hex') $$;
+create or replace function audit_chain() returns trigger language plpgsql as
+$$ begin
+  perform pg_advisory_xact_lock(7002);  -- one entry at a time, so ids and hashes are in the same order
+  new.id := nextval('audit_log_id_seq');
+  new.hash := audit_hash((select a.hash from audit_log a order by a.id desc limit 1),
+                         new.id, new.invoice_id, new.actor, new.action, new.detail, new.at);
+  return new;
+end $$;
+do $$ declare r record; prev text; begin
+  if exists (select 1 from audit_log where hash is null) then
+    alter table audit_log disable trigger audit_no_change;
+    for r in select * from audit_log order by id loop
+      prev := audit_hash(prev, r.id, r.invoice_id, r.actor, r.action, r.detail, r.at);
+      update audit_log set hash = prev where id = r.id;
+    end loop;
+    alter table audit_log enable trigger audit_no_change;
+  end if;
+end $$;
+drop trigger if exists audit_add on audit_log;
+create trigger audit_add before insert on audit_log for each row execute function audit_chain();

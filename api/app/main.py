@@ -1,17 +1,21 @@
 import json
 import logging
+import secrets
 import threading
 from contextlib import asynccontextmanager
+from datetime import date
+from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth, db, llm, storage, worker, workflow
+from . import auth, db, llm, records, reports, storage, suppliers, worker, workflow
 from .config import ROOT, settings
 from .safety import mask
 from .seed import prepare, submit
+from .spreadsheets import BadFile
 
 logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -50,7 +54,8 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        limit = 1_000_000 + (settings().max_upload_bytes if scope["path"] == "/api/invoices" else 0)
+        limit = 1_000_000 + (settings().max_upload_bytes if scope["path"] == "/api/invoices"
+                             or scope["path"].startswith("/api/imports/") else 0)
         length = dict(scope["headers"]).get(b"content-length", b"0")
         if not length.isdigit() or int(length) > limit:
             return await JSONResponse({"detail": "The file is too large."}, 413)(scope, receive, send)
@@ -100,9 +105,36 @@ class Login(BaseModel):
 def login(body: Login, request: Request, response: Response):
     ip = request.client.host if request.client else "unknown"
     user = auth.login(body.email.strip().lower(), body.password, ip)
+    _session(response, user)
+    return {"name": user["name"], "role": user["role"]}
+
+
+def _session(response: Response, user: dict) -> None:
     response.set_cookie(auth.COOKIE, auth.token(user), max_age=auth.HOURS * 3600, httponly=True,
                         samesite="strict", secure=settings().production, path="/")
-    return {"name": user["name"], "role": user["role"]}
+
+
+def clean(text: str) -> str:
+    """Control characters and lone surrogates cannot be stored, and have no place in what people type."""
+    return "".join(ch for ch in text if ch.isprintable() or ch == "\n").strip()
+
+
+class NewPassword(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(min_length=12, max_length=200)
+
+
+@app.post("/api/password")
+def change_password(body: NewPassword, user: auth.User, request: Request, response: Response):
+    ip = request.client.host if request.client else "unknown"
+    auth.login(user["email"], body.current, ip)  # same check and the same limit on attempts as signing in
+    if body.new == body.current:
+        raise HTTPException(422, "Choose a password you have not used here before.")
+    with db.pool().connection() as c, c.transaction():
+        fresh = auth.set_password(c, user["id"], body.new, temporary=False)
+        db.audit(c, None, user["email"], "password_changed")
+    _session(response, fresh)
+    return {"ok": True}
 
 
 @app.post("/api/logout")
@@ -133,32 +165,68 @@ def upload(file: UploadFile, user: auth.User):
 
 
 LIST = """
-select i.id, i.status, i.filename, i.invoice_number, i.invoice_date, i.po_number, i.total, i.created_at,
+select i.id, i.status, i.filename, i.invoice_number, i.invoice_date, i.po_number, i.total, i.created_at, i.priority,
+  i.hold_reason, i.held_at, i.decided_at, i.export_id,
   coalesce(v.name, i.data->>'vendor_name') as vendor,
   coalesce((select jsonb_agg(f->>'title') from jsonb_array_elements(i.match->'findings') f), '[]') as findings,
-  (select max((f->>'amount')::numeric) from jsonb_array_elements(i.match->'findings') f) as at_stake
+  (select max((f->>'amount')::numeric) from jsonb_array_elements(i.match->'findings') f) as at_stake,
+  count(*) over () as found
 from invoices i left join vendors v on v.id = i.vendor_id
-where i.status <> 'posted' and i.status = any(%s) order by i.id desc limit 200
+where i.status <> 'posted' and {where}
+  and (%s::text = '' or concat_ws(' ', v.name, i.data->>'vendor_name', i.invoice_number, i.po_number, i.filename) ilike %s)
+order by {order} limit %s offset %s
 """
 GROUPS = {
-    "review": ["needs_review"], "working": ["queued", "processing"], "cleared": ["cleared"],
-    "decided": ["approved", "rejected"],
+    "review": "i.status = 'needs_review' and i.held_at is null",
+    "held": "i.status = 'needs_review' and i.held_at is not null",
+    "working": "i.status in ('queued','processing')",
+    "cleared": "i.status = 'cleared'",
+    "decided": "i.status in ('approved','rejected')",
 }
+ORDER = {"urgent": "i.priority, i.created_at, i.id", "oldest": "i.created_at, i.id", "newest": "i.id desc",
+         "largest": "i.total desc nulls last, i.id"}
+PAGE = 50
 
 
 @app.get("/api/invoices")
-def invoices(_: auth.User, group: Literal["review", "working", "cleared", "decided"] = "review"):
-    by_status = {r["status"]: r["n"] for r in db.rows("select status, count(*) as n from invoices group by status")}
-    return {"items": db.rows(LIST, GROUPS[group]),
-            "counts": {g: sum(by_status.get(s, 0) for s in names) for g, names in GROUPS.items()}}
+def invoices(_: auth.User, group: Literal["review", "held", "working", "cleared", "decided", "all"] = "review",
+             q: Annotated[str, Query(max_length=100)] = "", page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+             sort: Literal["urgent", "oldest", "newest", "largest"] = "urgent"):
+    q = clean(q)
+    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    # Both parts come from the fixed tables above, never from the request.
+    sql = LIST.format(where=GROUPS.get(group, "true"), order=ORDER[sort])
+    items = db.rows(sql, q, like, PAGE, (page - 1) * PAGE)
+    counts = db.one("select " + ", ".join(f"count(*) filter (where {w}) as {g}" for g, w in GROUPS.items())  # noqa: S608
+                    + " from invoices i")
+    return {"items": items, "counts": counts, "found": items[0]["found"] if items else 0, "page_size": PAGE}
 
 
 def _invoice(invoice_id: int) -> dict:
-    row = db.one("select i.*, v.name as vendor, u.name as uploader, d.name as decider from invoices i "
-                 "left join vendors v on v.id = i.vendor_id left join users u on u.id = i.uploaded_by "
-                 "left join users d on d.id = i.decided_by where i.id = %s and i.status <> 'posted'", invoice_id)
+    row = db.one("select i.*, v.name as vendor, v.phone as vendor_phone, u.name as uploader, d.name as decider, "
+                 "h.name as holder from invoices i left join vendors v on v.id = i.vendor_id "
+                 "left join users u on u.id = i.uploaded_by left join users d on d.id = i.decided_by "
+                 "left join users h on h.id = i.held_by where i.id = %s and i.status <> 'posted'", invoice_id)
     if not row:
         raise HTTPException(404, "Invoice not found.")
+    return row
+
+
+BANK = ("select b.*, v.name as vendor, v.phone as vendor_phone, v.bank_account as old_account, v.ifsc as old_ifsc, "
+        "r.name as requester, k.name as caller, z.name as closer from bank_changes b join vendors v on v.id = b.vendor_id "
+        "left join users r on r.id = b.requested_by left join users k on k.id = b.called_by "
+        "left join users z on z.id = b.closed_by ")
+
+
+def _bank(row: dict | None, user: dict) -> dict | None:
+    if not row:
+        return None
+    row["can_call"] = row["status"] == "open" and bool(row["vendor_phone"])
+    row["can_close"] = row["status"] == "confirmed" and user["role"] == "approver"
+    row["is_caller"] = row["called_by"] == user["id"]
+    if row["status"] not in ("open", "confirmed"):  # the full numbers are only needed while someone is comparing them
+        for key in ("bank_account", "old_account"):
+            row[key] = "ending " + row[key][-4:]
     return row
 
 
@@ -172,13 +240,25 @@ def invoice(invoice_id: int, user: auth.User):
         row["data"]["bank_account"] = "ending " + row["data"]["bank_account"][-4:]
     for key in ("printed_accounts", "printed_ifsc"):
         (row["data"] or {}).pop(key, None)
-    row["history"] = db.rows("select actor, action, detail, at from audit_log where invoice_id = %s order by id",
-                             invoice_id)
+    row["history"] = db.rows("select coalesce(u.name, a.actor) as actor, a.action, a.detail, a.at from audit_log a "
+                             "left join users u on u.email = a.actor where a.invoice_id = %s order by a.id", invoice_id)
     row["usage"] = db.one("select count(*) as calls, sum(cost_usd) as cost, sum(latency_ms) as ms from llm_calls "
                           "where invoice_id = %s", invoice_id)
-    row["can_decide"] = row["status"] == "needs_review" and user["role"] == "approver" and not own
-    failed = any(f["code"] == "FAILED" for f in (row["match"] or {}).get("findings", []))
-    row["can_approve"] = row["can_decide"] and bool(row["data"]) and not failed
+    row["in_gstr2b"] = reports.in_gstr2b([row])[invoice_id]
+    row["bank_change"] = _bank(db.one(BANK + "where b.vendor_id = %s and (b.invoice_id = %s or b.status in "
+                                      "('open','confirmed')) order by b.id desc limit 1", row["vendor_id"], invoice_id), user)
+    findings = (row["match"] or {}).get("findings", [])
+    waiting = row["status"] == "needs_review"
+    row["can_decide"] = waiting and user["role"] == "approver" and not own
+    row["can_retry"] = waiting and any(f["code"] in ("FAILED", "UNREADABLE") for f in findings[:1])
+    limit, total = user["approval_limit"], row["total"] or 0
+    row["blocked"] = workflow.locked(findings) if waiting else None
+    if row["can_decide"] and not row["blocked"] and limit is not None and total > limit:
+        row["blocked"] = "This invoice is above your approval limit."
+    row["can_approve"] = row["can_decide"] and bool(row["data"]) and not row["blocked"]
+    row["approvers"] = [r["name"] for r in db.rows(
+        "select name from users where role = 'approver' and active and id is distinct from %s "
+        "and (approval_limit is null or approval_limit >= %s) order by name", row["uploaded_by"], total)]
     return row
 
 
@@ -198,20 +278,273 @@ def decide(invoice_id: int, body: Decision, user: auth.Approver):
     row = _invoice(invoice_id)
     if row["uploaded_by"] == user["id"]:
         raise HTTPException(403, "You uploaded this invoice, so someone else must decide it.")
-    # Control characters and lone surrogates cannot be stored, and have no place in a reason.
-    note = "".join(ch for ch in body.note if ch.isprintable() or ch == "\n").strip()
+    note = clean(body.note)
     if len(note) < 5:
         raise HTTPException(422, "Write a short reason for your decision.")
-    try:
-        return {"status": workflow.decide(invoice_id, action=body.action, note=note, user=user)}
-    except workflow.Conflict as e:
-        raise HTTPException(409, str(e)) from None
+    return {"status": workflow.decide(invoice_id, action=body.action, note=note, user=user)}
 
 
 @app.post("/api/invoices/{invoice_id}/retry", status_code=202)
 def retry(invoice_id: int, user: auth.User):
     if not worker.retry(invoice_id, user["email"]):
-        raise HTTPException(409, "Only invoices that failed to process can be tried again.")
+        raise HTTPException(409, "Only invoices that could not be read can be tried again.")
+    return {"ok": True}
+
+
+class Hold(BaseModel):
+    reason: str = Field(default="", max_length=500)
+    on: bool
+
+
+@app.post("/api/invoices/{invoice_id}/hold")
+def hold(invoice_id: int, body: Hold, user: auth.User):
+    reason = clean(body.reason)
+    if body.on and len(reason) < 5:
+        raise HTTPException(422, "Write what you are waiting for.")
+    with db.pool().connection() as c, c.transaction():
+        done = c.execute("update invoices set hold_reason=%s, held_by=%s, held_at=case when %s then now() end "
+                         "where id=%s and status='needs_review' and (held_at is null) = %s",
+                         (reason if body.on else None, user["id"] if body.on else None, body.on, invoice_id, body.on)).rowcount
+        if not done:
+            raise HTTPException(409, "This invoice has already moved on. Reload the page.")
+        db.audit(c, invoice_id, user["email"], "held" if body.on else "released", **({"note": reason} if body.on else {}))
+    return {"ok": True}
+
+
+@app.exception_handler(workflow.Conflict)
+def conflict(_: Request, e: workflow.Conflict):
+    return JSONResponse({"detail": str(e)}, 409)
+
+
+@app.exception_handler(BadFile)
+def bad_file(_: Request, e: BadFile):
+    return JSONResponse({"detail": str(e)}, 422)
+
+
+# Suppliers and bank changes
+
+@app.post("/api/invoices/{invoice_id}/bank-change", status_code=201)
+def start_bank_change(invoice_id: int, user: auth.User):
+    _invoice(invoice_id)
+    return {"id": suppliers.request_change(invoice_id, user)}
+
+
+class Call(BaseModel):
+    person: str = Field(max_length=100)
+    note: str = Field(default="", max_length=500)
+    confirmed: bool
+
+
+@app.post("/api/bank-changes/{change_id}/call")
+def bank_call(change_id: int, body: Call, user: auth.User):
+    person = clean(body.person)
+    if len(person) < 2:
+        raise HTTPException(422, "Write the name of the person you spoke to.")
+    suppliers.record_call(change_id, user, person=person, note=clean(body.note), confirmed=body.confirmed)
+    return {"ok": True}
+
+
+class Close(BaseModel):
+    approve: bool
+
+
+@app.post("/api/bank-changes/{change_id}/decision")
+def bank_decision(change_id: int, body: Close, user: auth.Approver):
+    return {"rechecked": suppliers.close(change_id, user, approve=body.approve)}
+
+
+@app.get("/api/suppliers")
+def supplier_list(_: auth.User):
+    return {"items": db.rows(
+        "select v.id, v.name, v.gstin, 'ending ' || right(v.bank_account, 4) as account, v.ifsc, v.phone, v.phone_changed_at, "
+        "(select b.status from bank_changes b where b.vendor_id = v.id and b.status in ('open','confirmed')) as bank_change, "
+        "(select b.invoice_id from bank_changes b where b.vendor_id = v.id and b.status in ('open','confirmed')) as change_invoice, "
+        "(select count(*) from invoices i where i.vendor_id = v.id and i.status <> 'posted') as invoices, "
+        "(select count(*) from invoices i where i.vendor_id = v.id and i.status = 'needs_review') as waiting "
+        "from vendors v order by v.name")}
+
+
+class Phone(BaseModel):
+    phone: str = Field(pattern=r"^\+?[\d ()-]{8,20}$")
+
+
+@app.post("/api/suppliers/{vendor_id}/phone")
+def supplier_phone(vendor_id: str, body: Phone, user: auth.Admin):
+    suppliers.set_phone(vendor_id, body.phone.strip(), user)
+    return {"ok": True}
+
+
+# Records from the ERP
+
+Kind = Literal["suppliers", "orders", "receipts", "gstr2b"]
+
+
+@app.get("/api/imports")
+def import_list(_: auth.Senior):
+    return {"items": db.rows("select m.*, u.name as person from imports m join users u on u.id = m.user_id "
+                             "order by m.id desc limit 20"),
+            "columns": {k: [{"label": c.label, "required": c.required} for c in cols.values()]
+                        for k, cols in records.KINDS.items()}}
+
+
+@app.get("/api/imports/{kind}/template")
+def import_template(kind: Kind, _: auth.Senior):
+    return Response(records.template(kind), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="milaan-{kind}.csv"'})
+
+
+@app.post("/api/imports/{kind}")
+def import_file(kind: Kind, file: UploadFile, user: auth.Senior, save: bool = False):
+    if kind == "suppliers" and user["role"] != "admin":
+        raise HTTPException(403, "Only an administrator can add suppliers.")
+    limit = settings().max_upload_bytes
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, f"The file is larger than {limit // 1024 // 1024} MB.")
+    return records.load(kind, data, clean(file.filename or "file")[-120:], user, save=save,
+                        limit=settings().max_import_rows)
+
+
+# Reports
+
+SHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _sheet(data: bytes, name: str) -> Response:
+    return Response(data, media_type=SHEET, headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'})
+
+
+@app.get("/api/overview")
+def overview(user: auth.User):
+    return reports.overview(user)
+
+
+@app.get("/api/exports")
+def export_list(_: auth.Senior):
+    ready = db.one(f"select count(*) as n, coalesce(sum(total), 0) as total from invoices where {reports.READY}")  # noqa: S608
+    return {"ready": ready, "items": db.rows(
+        "select e.id, e.at, u.name as person, count(i.id) as n, sum(i.total) as total from exports e "
+        "join users u on u.id = e.user_id left join invoices i on i.export_id = e.id "
+        "group by e.id, u.name order by e.id desc limit 50")}
+
+
+@app.post("/api/exports", status_code=201)
+def export_create(user: auth.Senior):
+    new = reports.create_export(user)
+    if new is None:
+        raise HTTPException(409, "Every cleared and approved invoice has already been exported.")
+    return {"id": new}
+
+
+@app.get("/api/exports/{export_id}/file")
+def export_file(export_id: int, _: auth.Senior):
+    data = reports.export_file(export_id)
+    if data is None:
+        raise HTTPException(404, "Export not found.")
+    return _sheet(data, f"milaan-tally-{export_id}")
+
+
+@app.get("/api/register")
+def register(user: auth.Senior, start: date, end: date):
+    if not 0 <= (end - start).days <= 400:
+        raise HTTPException(422, "Choose a period of up to 13 months, with the start first.")
+    with db.pool().connection() as c:
+        db.audit(c, None, user["email"], "register_downloaded", start=start.isoformat(), end=end.isoformat())
+    return _sheet(reports.register(start, end), f"milaan-register-{start}-to-{end}")
+
+
+@app.get("/api/integrity")
+def integrity(_: auth.Senior):
+    return db.one(reports.CHAIN)
+
+
+# People and rules
+
+class Person(BaseModel):
+    email: str = Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    name: str = Field(min_length=2, max_length=80)
+    role: Literal["clerk", "approver", "admin"]
+    approval_limit: Decimal | None = Field(default=None, ge=0, le=10**12)
+
+
+class PersonChange(BaseModel):
+    role: Literal["clerk", "approver", "admin"]
+    approval_limit: Decimal | None = Field(default=None, ge=0, le=10**12)
+    active: bool
+
+
+def _temporary() -> str:
+    return "-".join(secrets.token_hex(3) for _ in range(3))
+
+
+@app.get("/api/users")
+def user_list(_: auth.Admin):
+    return {"items": db.rows("select id, email, name, role, approval_limit, active, must_change_password from users "
+                             "order by active desc, name")}
+
+
+@app.post("/api/users", status_code=201)
+def user_add(body: Person, user: auth.Admin):
+    email, password = body.email.strip().lower(), _temporary()
+    with db.pool().connection() as c, c.transaction():
+        new = c.execute("insert into users (email, name, role, approval_limit, must_change_password, password_hash) "
+                        "values (%s,%s,%s,%s,true,%s) on conflict (email) do nothing returning id",
+                        (email, clean(body.name), body.role, body.approval_limit if body.role == "approver" else None,
+                         auth.hash_password(password))).fetchone()
+        if not new:
+            raise HTTPException(409, "Someone with this email already has an account.")
+        db.audit(c, None, user["email"], "user_added", who=email, role=body.role, limit=str(body.approval_limit))
+    return {"id": new["id"], "password": password}
+
+
+@app.post("/api/users/{user_id}")
+def user_change(user_id: int, body: PersonChange, user: auth.Admin):
+    if user_id == user["id"]:
+        raise HTTPException(409, "You cannot change your own role or access. Ask another administrator.")
+    with db.pool().connection() as c, c.transaction():
+        old = c.execute("select * from users where id = %s for update", (user_id,)).fetchone()
+        if not old:
+            raise HTTPException(404, "Person not found.")
+        c.execute("update users set role=%s, approval_limit=%s, active=%s, session_version=session_version+1 where id=%s",
+                  (body.role, body.approval_limit if body.role == "approver" else None, body.active, user_id))
+        db.audit(c, None, user["email"], "user_changed", who=old["email"], role=[old["role"], body.role],
+                 limit=[str(old["approval_limit"]), str(body.approval_limit)], active=[old["active"], body.active])
+    return {"ok": True}
+
+
+@app.post("/api/users/{user_id}/reset")
+def user_reset(user_id: int, user: auth.Admin):
+    if user_id == user["id"]:
+        raise HTTPException(409, "Change your own password from your account page.")
+    password = _temporary()
+    with db.pool().connection() as c, c.transaction():
+        row = auth.set_password(c, user_id, password, temporary=True)
+        if not row:
+            raise HTTPException(404, "Person not found.")
+        db.audit(c, None, user["email"], "password_reset", who=row["email"])
+    return {"password": password}
+
+
+class Rules(BaseModel):
+    price_tolerance_pct: Decimal = Field(ge=0, le=20)
+    auto_clear_limit: Decimal = Field(ge=0, le=10**9)
+
+
+@app.get("/api/settings")
+def settings_get(_: auth.Senior):
+    s = settings()
+    return {"rules": db.rules(), "buyer_gstin": s.buyer_gstin, "storage": "Amazon S3" if s.s3_bucket else "This server",
+            "models": [{"name": p.name, "model": p.model, "free": bool(getattr(p, "free", False))} for p in llm.providers()],
+            "tracing": bool(s.langfuse_public_key and s.langfuse_secret_key)}
+
+
+@app.post("/api/settings")
+def settings_set(body: Rules, user: auth.Admin):
+    old, new = db.rules(), body.model_dump()
+    with db.pool().connection() as c, c.transaction():
+        for key, value in new.items():
+            c.execute("insert into rules values (%s,%s) on conflict (key) do update set value = excluded.value", (key, value))
+        db.audit(c, None, user["email"], "rules_changed", **{k: [str(old[k]), str(v)] for k, v in new.items()})
     return {"ok": True}
 
 

@@ -20,6 +20,8 @@ dependencies = [
   "pyjwt",
   "langfuse",
   "google-genai>=3.12.0",
+  "openpyxl>=3.1.5",
+  "defusedxml>=0.7.1",
 ]
 
 [project.optional-dependencies]
@@ -41,7 +43,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-line-length = 120
+line-length = 140
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 [tool.ruff.lint.per-file-ignores]

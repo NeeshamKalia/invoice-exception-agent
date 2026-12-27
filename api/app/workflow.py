@@ -17,7 +17,7 @@ from . import db, storage
 from .config import settings
 from .extraction import Unreadable, extract
 from .investigate import investigate
-from .matching import match, norm_number
+from .matching import match, norm_number, priority
 from .models import Finding, Invoice, MatchResult, PastInvoice, POLine, PurchaseOrder, Refs, Vendor
 
 log = logging.getLogger("workflow")
@@ -58,6 +58,10 @@ def load_refs(conn, inv: Invoice, invoice_id: int) -> Refs:
                 x["billed"] += billed.get(norm_number(x["sku"]), 0)
             refs.po = PurchaseOrder(number=number, vendor_id=lines[0]["vendor_id"], lines=[POLine(**x) for x in lines],
                                     unplaced=sorted(set(unplaced)))
+            refs.own_records = bool(conn.execute(
+                "select 1 from invoices i where i.id = %s and (exists (select 1 from po_lines p where p.po_number = %s "
+                "and p.imported_by = i.uploaded_by) or exists (select 1 from receipts r where r.po_number = %s "
+                "and r.imported_by = i.uploaded_by))", (invoice_id, number, number)).fetchone())
             refs.po_vendor = Vendor(**conn.execute("select * from vendors where id = %s",
                                                    (lines[0]["vendor_id"],)).fetchone())
     if refs.vendor:
@@ -70,9 +74,16 @@ def load_refs(conn, inv: Invoice, invoice_id: int) -> Refs:
 
 
 def _match(inv: Invoice, refs: Refs) -> MatchResult:
-    s = settings()
-    return match(inv, refs, buyer_gstin=s.buyer_gstin, tolerance_pct=s.price_tolerance_pct,
-                 auto_clear_limit=s.auto_clear_limit)
+    r = db.rules()
+    return match(inv, refs, buyer_gstin=settings().buyer_gstin, tolerance_pct=r["price_tolerance_pct"],
+                 auto_clear_limit=r["auto_clear_limit"])
+
+
+def _save_match(conn, state: "State", result: MatchResult) -> None:
+    result.findings.sort(key=lambda f: priority(f.code))  # what may be fraud comes first
+    conn.execute("update invoices set match = %s, engine = %s, priority = %s where id = %s",
+                 (Jsonb(result.model_dump(mode="json")), state["engine"],
+                  min((priority(f.code) for f in result.findings), default=2), state["invoice_id"]))
 
 
 def read_node(state: State) -> State:
@@ -92,8 +103,8 @@ def match_node(state: State) -> State:
     doc = [Finding(**f) for f in state["document_findings"]]
     if state["invoice"] is None:
         result = MatchResult(findings=doc, lines=[])
-        db.run("update invoices set match = %s, engine = %s where id = %s",
-               Jsonb(result.model_dump(mode="json")), state["engine"], state["invoice_id"])
+        with db.pool().connection() as c:
+            _save_match(c, state, result)
         return {"match": result.model_dump(mode="json")}
     inv = Invoice(**state["invoice"])
     with db.pool().connection() as c:
@@ -101,10 +112,11 @@ def match_node(state: State) -> State:
         result = _match(inv, refs)
         result.findings = doc + result.findings
         c.execute("update invoices set vendor_id=%s, invoice_number=%s, invoice_date=%s, po_number=%s, total=%s, "
-                  "data=%s, match=%s, engine=%s where id=%s",
+                  "data=%s where id=%s",
                   (refs.vendor.id if refs.vendor else None, inv.invoice_number, inv.invoice_date,
                    refs.po.number if refs.po else inv.po_number, inv.total, Jsonb(state["invoice"]),
-                   Jsonb(result.model_dump(mode="json")), state["engine"], state["invoice_id"]))
+                   state["invoice_id"]))
+        _save_match(c, state, result)
     return {"match": result.model_dump(mode="json")}
 
 
@@ -128,16 +140,47 @@ def wait_node(state: State) -> State:
     return {}
 
 
-def settle(invoice_id: int, status: str, actor: str, *, was: str, user_id=None, note=None) -> bool:
+# While one of these stands, no reason is good enough. The text tells the approver what to do instead.
+LOCKED = {
+    "FAILED": "This document was not processed, so it cannot be approved here. Try again, or reject it.",
+    "UNREADABLE": "This document was not read, so it cannot be approved here. Read it again, or reject it.",
+    "SEVERAL_INVOICES": "Only the first invoice in this file was checked. Reject it and upload each invoice on its own.",
+    "BANK_CHANGED": "The bank details are not ours. Phone the supplier and have a second person confirm the change, "
+                    "or reject the invoice.",
+}
+
+
+def locked(findings: list[dict]) -> str | None:
+    return next((LOCKED[f["code"]] for f in findings if f["code"] in LOCKED), None)
+
+
+def recheck(conn, where: str, *args) -> int:
+    """Sends waiting invoices back to matching because our records changed. What was read is kept."""
+    # The condition is always written in this codebase, never taken from a request.
+    sql = f"update invoices set status='processing' where status='needs_review' and data is not null and ({where}) returning id"  # noqa: S608
+    ids = [r["id"] for r in conn.execute(sql, args)]
+    if ids:
+        conn.execute("update jobs set done=false, attempts=0, locked_until=null, run_after=now() "
+                     "where invoice_id = any(%s)", (ids,))
+        for i in ids:
+            db.audit(conn, i, "system", "records_changed")
+    return len(ids)
+
+
+def settle(invoice_id: int, status: str, actor: str, *, was: str, user: dict | None = None, note=None) -> bool:
     """Matches again under a lock, then changes status and writes the audit entry in one transaction.
     Returns False, changing nothing, if the findings are no longer the ones that were shown."""
     with db.pool().connection() as c, c.transaction():
         row = c.execute("select status, data, match from invoices where id=%s", (invoice_id,)).fetchone()
         shown = row["match"]["findings"] if row["match"] else []
         if status != "rejected":
-            if not row["data"] or any(f["code"] == "FAILED" for f in shown):
-                raise Conflict("This document was not fully processed, so it cannot be approved here.")
+            if stop := locked(shown):
+                raise Conflict(stop)
+            if not row["data"]:
+                raise Conflict(LOCKED["UNREADABLE"])
             inv = Invoice(**row["data"])
+            if user and user["approval_limit"] is not None and inv.total > user["approval_limit"]:
+                raise Conflict("This invoice is above your approval limit. Someone with a higher limit has to approve it.")
             # One settlement at a time per supplier and order: two invoices must not claim one receipt.
             for key in sorted({inv.vendor_gstin or "none", (inv.po_number or "none").upper()}):
                 c.execute("select pg_advisory_xact_lock(hashtext(%s))", (key,))
@@ -145,9 +188,9 @@ def settle(invoice_id: int, status: str, actor: str, *, was: str, user_id=None, 
             if any(f not in shown for f in now):
                 return False
         if not c.execute("update invoices set status=%s, decided_by=%s, decided_at=now(), decision_note=%s "
-                         "where id=%s and status=%s", (status, user_id, note, invoice_id, was)).rowcount:
+                         "where id=%s and status=%s", (status, user and user["id"], note, invoice_id, was)).rowcount:
             current = c.execute("select status from invoices where id=%s", (invoice_id,)).fetchone()["status"]
-            if user_id is None and current == status:
+            if user is None and current == status:
                 return True  # a crash after this commit, before the checkpoint: already done
             raise Conflict("This invoice has already been decided.")
         db.audit(c, invoice_id, actor, status, **({"note": note} if note else {}))
@@ -180,7 +223,9 @@ def graph():
 
 
 def _config(invoice_id: int) -> dict:
-    return {"configurable": {"thread_id": f"invoice-{invoice_id}"}, "recursion_limit": 30}
+    # Reading a document again starts a new run, so the old one stays as it was.
+    run = db.one("select run from invoices where id = %s", invoice_id)["run"]
+    return {"configurable": {"thread_id": f"invoice-{invoice_id}" + (f"-{run}" if run else "")}, "recursion_limit": 30}
 
 
 def process(invoice_id: int) -> None:
@@ -197,13 +242,9 @@ def decide(invoice_id: int, *, action: str, note: str, user: dict) -> str:
     """The database transaction is the decision. Closing the workflow afterwards is bookkeeping, so a
     failure there cannot lose or repeat it."""
     status = "approved" if action == "approve" else "rejected"
-    if not settle(invoice_id, status, user["email"], was="needs_review", user_id=user["id"], note=note):
+    if not settle(invoice_id, status, user["email"], was="needs_review", user=user, note=note):
         with db.pool().connection() as c, c.transaction():
-            if c.execute("update invoices set status='processing' where id=%s and status='needs_review'",
-                         (invoice_id,)).rowcount:
-                c.execute("update jobs set done=false, attempts=0, locked_until=null, run_after=now() "
-                          "where invoice_id=%s", (invoice_id,))
-                db.audit(c, invoice_id, "system", "records_changed")
+            recheck(c, "id = %s", invoice_id)
         raise Conflict("Our records changed since this invoice was checked. It is being checked again: "
                        "review the new result.")
     try:

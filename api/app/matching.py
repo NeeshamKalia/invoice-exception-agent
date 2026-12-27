@@ -8,7 +8,15 @@ from .gst import valid_gstin
 from .models import Finding, Invoice, Line, LineMatch, MatchResult, PurchaseOrder, Refs
 
 PAISA = Decimal("0.01")
+# 0 may be fraud or a double payment, 1 is wrong money or goods, 2 needs a look. Decides what is shown first.
+PRIORITY = {"BANK_CHANGED": 0, "SUSPICIOUS_TEXT": 0, "DUPLICATE": 0, "OWN_RECORDS": 0} | dict.fromkeys(
+    ("NO_TEXT_LAYER", "HIGH_VALUE", "DATE_MISSING", "BANK_MISSING", "EARLIER_UNMATCHED", "HSN_DIFFERS",
+     "ITEM_DIFFERS", "UNMATCHED_LINE", "NOT_ON_DOCUMENT"), 2)
 ROUNDING = Decimal("1.00")  # invoices are commonly rounded to the nearest rupee
+
+
+def priority(code: str) -> int:
+    return PRIORITY.get(code, 1)
 
 
 def q(x: Decimal) -> Decimal:
@@ -139,6 +147,9 @@ def match(
             f"{po.number} was not issued to this supplier.",
             expected=refs.po_vendor.name if refs.po_vendor else None, actual=refs.vendor.name)
 
+    if refs.own_records:
+        add("OWN_RECORDS", "review", "The same person loaded the order and the invoice",
+            "Whoever loads an order or receipt cannot have their own invoice cleared against it without a second person.")
     if po and po.unplaced:
         add("EARLIER_UNMATCHED", "review", "An earlier invoice on this order has an unmatched item",
             f"Check that {', '.join(po.unplaced[:3])} did not already bill these goods under another name.")

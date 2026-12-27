@@ -58,7 +58,7 @@ NO_CONTACT = {"BANK_CHANGED", "SUSPICIOUS_TEXT"}
 # The only findings an agreement can excuse. For anything else, a cited clause never makes it acceptable.
 EXCUSABLE = {"PRICE_VARIANCE", "UNMATCHED_LINE", "HSN_DIFFERS", "HIGH_VALUE"}
 INTERNAL = {"HIGH_VALUE", "NO_TEXT_LAYER", "NOT_ON_DOCUMENT", "EARLIER_UNMATCHED", "DATE_MISSING", "BANK_MISSING",
-            "SEVERAL_INVOICES"}
+            "SEVERAL_INVOICES", "OWN_RECORDS"}
 
 
 def _message(inv: Invoice, findings: list[Finding]) -> str:
@@ -129,14 +129,15 @@ def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
     warnings, by_number = [], {}
     for e in report.explanations:
         if not 1 <= e.finding <= len(findings):
-            warnings.append("Dropped an explanation for a finding that does not exist.")
+            warnings.append("The assistant explained a problem that is not on this invoice. We removed it.")
             continue
         real = [c for c in e.clause_ids if c in seen]
         if len(real) < len(e.clause_ids):
-            warnings.append(f"Finding {e.finding} cited a clause that was never retrieved. The citation was removed.")
+            warnings.append(f"The assistant cited a rule it had not looked up for “{findings[e.finding - 1].title}”. We removed it.")
         allowed = e.within_agreement and bool(real) and findings[e.finding - 1].code in EXCUSABLE
         if e.within_agreement and real and not allowed:
-            warnings.append(f"Finding {e.finding} was called acceptable, but no agreement allows that. Removed.")
+            warnings.append(f"The assistant called “{findings[e.finding - 1].title}” acceptable. That is not allowed for this problem, "
+                            "so it is still open.")
         by_number[e.finding] = {**e.model_dump(), "clause_ids": real, "within_agreement": allowed}
     for n, f in enumerate(findings, 1):
         by_number.setdefault(n, {"finding": n, "explanation": f.detail, "within_agreement": False, "clause_ids": []})
@@ -144,7 +145,7 @@ def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
     suggestion = report.suggestion
     if suggestion == "approve" and not all(i["within_agreement"] for i in items):
         suggestion = "review"
-        warnings.append("The assistant suggested approval without a clause for every finding, so it was not shown.")
+        warnings.append("The assistant suggested approving without a rule to support it, so we do not show that.")
     codes = {f.code for f in findings}
     if codes & REJECT:
         suggestion = "reject"
@@ -153,7 +154,7 @@ def check_report(report: Report, findings: list[Finding], seen: dict) -> dict:
     message = report.supplier_message
     if message and codes & NO_CONTACT:
         message = None
-        warnings.append("A supplier message was removed. Use a known phone number for this one.")
+        warnings.append("No message is drafted for this one. Phone the supplier on the number in our records.")
     used = {c for i in items for c in i["clause_ids"]}
     return {"summary": report.summary, "explanations": items, "suggestion": suggestion,
             "model_suggestion": report.suggestion, "supplier_message": message,

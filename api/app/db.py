@@ -61,6 +61,13 @@ def run(sql: str, *args) -> int:
         return c.execute(sql, args).rowcount
 
 
+def rules() -> dict:
+    """Limits an administrator can change. The environment gives the starting values."""
+    s = settings()
+    saved = {r["key"]: r["value"] for r in rows("select key, value from rules")}
+    return {k: saved.get(k, getattr(s, k)) for k in ("price_tolerance_pct", "auto_clear_limit")}
+
+
 def audit(conn, invoice_id: int | None, actor: str, action: str, **detail) -> None:
     conn.execute("insert into audit_log (invoice_id, actor, action, detail) values (%s,%s,%s,%s)",
                  (invoice_id, actor, action, Jsonb(detail)))

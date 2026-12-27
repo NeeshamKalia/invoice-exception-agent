@@ -38,7 +38,7 @@ def login(email: str, password: str, ip: str) -> dict:
     user = db.one("select * from users where email = %s", email)
     # Always hash, so response time does not reveal which emails exist.
     good = check_password(password, user["password_hash"] if user else _DUMMY)
-    if not user or not good:
+    if not user or not good or not user["active"]:
         for k in keys:
             db.run("insert into login_failures (key) values (%s)", k)
         raise HTTPException(401, "Email or password is wrong.")
@@ -48,20 +48,26 @@ def login(email: str, password: str, ip: str) -> dict:
 
 def token(user: dict) -> str:
     now = datetime.now(UTC)
-    return jwt.encode({"sub": str(user["id"]), "iat": now, "exp": now + timedelta(hours=HOURS)},
+    return jwt.encode({"sub": str(user["id"]), "v": user["session_version"], "iat": now, "exp": now + timedelta(hours=HOURS)},
                       settings().app_secret, algorithm="HS256")
 
 
-def current_user(session: Annotated[str | None, Cookie()] = None) -> dict:
+OPEN = {"/api/me", "/api/password", "/api/logout"}  # allowed before a temporary password is replaced
+
+
+def current_user(request: Request, session: Annotated[str | None, Cookie()] = None) -> dict:
     try:
         claims = jwt.decode(session or "", settings().app_secret, algorithms=["HS256"],
-                            options={"require": ["exp", "sub"]})
+                            options={"require": ["exp", "sub", "v"]})
     except jwt.PyJWTError:
         raise HTTPException(401, "Sign in to continue.") from None
     # Role is read from the database each time, so removing access takes effect at once.
-    user = db.one("select id, email, name, role from users where id = %s", int(claims["sub"]))
+    user = db.one("select id, email, name, role, approval_limit, must_change_password from users "
+                  "where id = %s and active and session_version = %s", int(claims["sub"]), claims["v"])
     if not user:
         raise HTTPException(401, "Sign in to continue.")
+    if user["must_change_password"] and request.url.path not in OPEN:
+        raise HTTPException(403, "Choose your own password first.")
     return user
 
 
@@ -75,6 +81,28 @@ def approver(user: User) -> dict:
 
 
 Approver = Annotated[dict, Depends(approver)]
+
+
+def senior(user: User) -> dict:
+    if user["role"] == "clerk":
+        raise HTTPException(403, "Ask an approver or an administrator to do this.")
+    return user
+
+
+def admin(user: User) -> dict:
+    if user["role"] != "admin":
+        raise HTTPException(403, "Only an administrator can do this.")
+    return user
+
+
+Senior = Annotated[dict, Depends(senior)]
+Admin = Annotated[dict, Depends(admin)]
+
+
+def set_password(conn, user_id: int, password: str, *, temporary: bool) -> dict:
+    """Raising the session version signs out every other device."""
+    return conn.execute("update users set password_hash=%s, must_change_password=%s, session_version=session_version+1 "
+                        "where id=%s returning *", (hash_password(password), temporary, user_id)).fetchone()
 
 
 def same_site(request: Request) -> None:

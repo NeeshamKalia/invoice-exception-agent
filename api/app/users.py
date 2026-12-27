@@ -10,12 +10,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("email")
     ap.add_argument("name")
-    ap.add_argument("role", choices=["clerk", "approver"])
+    ap.add_argument("role", choices=["clerk", "approver", "admin"])
     a = ap.parse_args()
     password = getpass.getpass("Password (12 or more characters): ")
     if len(password) < 12:
         raise SystemExit("Too short.")
     db.run("insert into users (email, name, role, password_hash) values (%s,%s,%s,%s) on conflict (email) do update "
-           "set name = excluded.name, role = excluded.role, password_hash = excluded.password_hash",
+           "set name = excluded.name, role = excluded.role, password_hash = excluded.password_hash, active = true, "
+           "session_version = users.session_version + 1",
            a.email.lower(), a.name, a.role, hash_password(password))
     print("Saved.")

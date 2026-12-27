@@ -60,6 +60,7 @@ class Vendor(BaseModel):
     gstin: str
     bank_account: str
     ifsc: str
+    phone: str | None = None
 
 
 class PastInvoice(BaseModel):
@@ -76,6 +77,8 @@ class Refs(BaseModel):
     po: PurchaseOrder | None = None
     po_vendor: Vendor | None = None
     history: list[PastInvoice] = Field(default_factory=list)
+    # The person who uploaded the invoice also loaded this order or its receipts.
+    own_records: bool = False
 
 
 Severity = Literal["block", "review"]

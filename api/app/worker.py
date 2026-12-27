@@ -53,7 +53,7 @@ def give_up(invoice_id: int, job_id: int, error: str) -> None:
         code="FAILED", severity="block", title="Processing failed",
         detail="The document could not be processed after 3 attempts. Try again, or handle it by hand.")])
     with db.pool().connection() as c, c.transaction():
-        c.execute("update invoices set status='needs_review', match=%s where id=%s and status='processing'",
+        c.execute("update invoices set status='needs_review', priority=1, match=%s where id=%s and status='processing'",
                   (Jsonb(result.model_dump(mode="json")), invoice_id))
         c.execute("update jobs set done=true, locked_until=null, last_error=%s where id=%s", (error, job_id))
         db.audit(c, invoice_id, "system", "processing_failed")
@@ -61,10 +61,13 @@ def give_up(invoice_id: int, job_id: int, error: str) -> None:
 
 def retry(invoice_id: int, actor: str) -> bool:
     with db.pool().connection() as c, c.transaction():
-        failed = c.execute("update invoices set status='processing', match=null where id=%s and status='needs_review' "
-                           "and match->'findings'->0->>'code' = 'FAILED'", (invoice_id,)).rowcount
+        # A document that could not be read starts a new run: a model may be available now.
+        failed = c.execute("update invoices set status='processing', match=null, report=null, "
+                           "run = run + (match->'findings'->0->>'code' = 'UNREADABLE')::int "
+                           "where id=%s and status='needs_review' "
+                           "and match->'findings'->0->>'code' in ('FAILED','UNREADABLE')", (invoice_id,)).rowcount
         if failed:
-            c.execute("update jobs set done=false, attempts=0, run_after=now() where invoice_id=%s", (invoice_id,))
+            c.execute("update jobs set done=false, attempts=0, locked_until=null, run_after=now() where invoice_id=%s", (invoice_id,))
             db.audit(c, invoice_id, actor, "retried")
     return bool(failed)
 

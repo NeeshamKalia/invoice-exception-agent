@@ -9,7 +9,10 @@ from .config import ROOT, settings
 
 DATA = ROOT / "data"
 DEMO_PASSWORD = "demo-only-password"  # noqa: S105 - refused in production by config.py
-USERS = [("clerk@example.com", "Asha", "clerk"), ("approver@example.com", "Vikram", "approver")]
+USERS = [("clerk@example.com", "Asha", "clerk", None), ("approver@example.com", "Vikram", "approver", None),
+         ("junior@example.com", "Meher", "approver", 100_000), ("admin@example.com", "Gurpreet", "admin", None)]
+PHONES = {"V01": "0161 555 0101", "V02": "080 5550 0102", "V03": "022 5550 0103", "V04": "0129 555 0104",
+          "V05": "0181 555 0105", "V06": "011 5550 0106"}
 SAMPLES = [1, 11, 15, 18, 21, 24, 26, 31, 35, 38, 41, 43, 46, 48, 49, 7]
 
 
@@ -35,7 +38,7 @@ def submit(pdf: bytes, filename: str, user: dict) -> int | None:
 def load_records(c) -> None:
     data = refs()
     for v in data["vendors"]:
-        c.execute("insert into vendors values (%(id)s,%(name)s,%(gstin)s,%(bank_account)s,%(ifsc)s) "
+        c.execute("insert into vendors (id, name, gstin, bank_account, ifsc) values (%(id)s,%(name)s,%(gstin)s,%(bank_account)s,%(ifsc)s) "
                   "on conflict do nothing", v)
     for po in data["purchase_orders"]:
         for n, x in enumerate(po["lines"], 1):
@@ -55,13 +58,20 @@ def prepare() -> None:
             raise RuntimeError("BUYER_GSTIN is required in production")
         s.buyer_gstin = refs()["buyer"]["gstin"]
     retrieval.ensure_index()
-    if not s.seed_demo or db.one("select 1 from users limit 1"):
+    if not s.seed_demo:
         return
+    fresh = not db.one("select 1 from users limit 1")
     with db.pool().connection() as c, c.transaction():
-        load_records(c)
-        for email, name, role in USERS:
-            c.execute("insert into users (email, name, role, password_hash) values (%s,%s,%s,%s)",
-                      (email, name, role, hash_password(DEMO_PASSWORD)))
+        if fresh:
+            load_records(c)
+        for vendor, phone in PHONES.items():
+            c.execute("update vendors set phone = %s where id = %s and phone is null", (phone, vendor))
+        for email, name, role, limit in USERS:
+            if not c.execute("select 1 from users where email = %s", (email,)).fetchone():
+                c.execute("insert into users (email, name, role, approval_limit, password_hash) values (%s,%s,%s,%s,%s)",
+                          (email, name, role, limit, hash_password(DEMO_PASSWORD)))
+    if not fresh:
+        return
     clerk = db.one("select * from users where role = 'clerk'")
     for n in SAMPLES:
         path = DATA / "invoices" / f"inv-{n:02d}.pdf"
